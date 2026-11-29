@@ -44,7 +44,10 @@ export const AboutDream: React.FC = () => {
         <S.DreamHeaderContainer>
           <S.DreamHeaderInfo>
             <S.DreamHeaderSubtitle>Ваша мечта</S.DreamHeaderSubtitle>
-            <S.DreamHeaderTitle>{dream?.title || "Загрузка мечты..."}</S.DreamHeaderTitle>
+             <S.DreamHeaderTitle>{dream?.title || "Загрузка мечты..."}</S.DreamHeaderTitle>
+                {dream?.description && (
+                  <S.DreamHeaderDescription>{dream.description}</S.DreamHeaderDescription>
+                )}
           </S.DreamHeaderInfo>
 
           <S.DreamHeaderProgressBlock>

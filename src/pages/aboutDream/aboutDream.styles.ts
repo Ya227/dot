@@ -43,6 +43,14 @@ export const DreamHeaderTitle = styled.h1`
   color: var(--violet);
 `;
 
+export const DreamHeaderDescription = styled.p`
+  font-size: 0.9375rem;
+  font-weight: 400;
+  color: var(--body);
+  margin: 0.375rem 0 0;
+  line-height: 1.4;
+`;
+
 export const DreamHeaderProgressBlock = styled.div`
   display: flex;
   align-items: center;
