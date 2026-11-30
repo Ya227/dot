@@ -7,7 +7,7 @@ import { DashboardDream } from "../../features/aboutDream/boardDream";
 import { CreatePlanDream } from "../../features/aboutDream/createPlanDream";
 import { EditPlanDream } from "../../features/aboutDream/editPlanDream";
 import { PlanDream } from "../../features/aboutDream/planDream";
-import { Resources } from "../../features/aboutDream/resources";
+import { Resources } from "../../features/aboutDream/Resources";
 import { useGetDreamQuery, useGetDreamsQuery } from "../../services/dreamsApi";
 
 type TabType = "План" | "Доска" | "Ресурсы" | "Чат";

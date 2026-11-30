@@ -18,12 +18,6 @@ export const ResourcesTitle = styled.h2`
   font-size: clamp(1.35rem, 3vw, 1.75rem);
 `;
 
-export const ResourcesDescription = styled.p`
-  color: var(--muted);
-  font-size: 0.9375rem;
-  line-height: 1.5;
-`;
-
 export const ResourcesMessage = styled.p`
   padding: 2rem;
   border: 1px dashed var(--border);
@@ -61,16 +55,25 @@ export const ProductCard = styled.article`
 `;
 
 export const ProductImageArea = styled.div`
-  display: grid;
-  height: 190px;
+  width: 100%;
+  height: 180px;
   place-items: center;
-  padding: 1rem;
+  padding: 12px;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
   background: var(--surface);
 `;
 
 export const ProductImage = styled.img`
-  width: 100%;
-  height: 100%;
+  max-width: 100%;
+  max-height: 100%;
+  width: auto;
+  height: auto;
+  object-fit: contain;
+  display: block;
   object-fit: contain;
 `;
 
