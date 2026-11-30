@@ -123,13 +123,28 @@ const formatPrice = (price?: number, currency = "USD"): string => {
   }).format(price);
 };
 
-const fetchJson = async <T,>(url: string, init?: RequestInit): Promise<T> => {
-  const response = await fetch(url, init);
-  if (!response.ok) {
-    throw new Error(`HTTP ${response.status}`);
+const fetchJson = async <T,>(url: string, init?: RequestInit, timeoutMs = 8000): Promise<T> => {
+  const timeoutController = new AbortController();
+  const timer = setTimeout(() => timeoutController.abort(), timeoutMs);
+
+  const onExternalAbort = () => timeoutController.abort();
+  init?.signal?.addEventListener("abort", onExternalAbort);
+
+  try {
+    const response = await fetch(url, {
+      ...init,
+      signal: timeoutController.signal,
+    });
+    if (!response.ok) {
+      throw new Error(`HTTP ${response.status}`);
+    }
+    return (await response.json()) as T;
+  } finally {
+    clearTimeout(timer);
+    init?.signal?.removeEventListener("abort", onExternalAbort);
   }
-  return (await response.json()) as T;
 };
+
 
 export const Resources: React.FC<ResourcesProps> = ({
   dreamTitle,
@@ -155,17 +170,31 @@ export const Resources: React.FC<ResourcesProps> = ({
     setProducts([]);
     setErrors([]);
     setIsLoading(true);
-
+    
     const loadResources = async () => {
-      const nextErrors: ResourceError[] = [];
-      const results: ResourceProduct[] = [];
+      const appendProducts = (newItems: ResourceProduct[]) => {
+        if (controller.signal.aborted || newItems.length === 0) return;
+        setProducts((prev) => {
+          const existingIds = new Set(prev.map((item) => item.id));
+          const uniqueNew = newItems.filter((item) => !existingIds.has(item.id));
+          return uniqueNew.length > 0 ? [...prev, ...uniqueNew] : prev;
+        });
+      };
+
       const recordError = (source: string, error: unknown) => {
-        if (!controller.signal.aborted) {
-          nextErrors.push({
+        if (controller.signal.aborted) return;
+        const isTimeout = error instanceof DOMException && error.name === "AbortError";
+        setErrors((prev) => [
+          ...prev,
+          {
             source,
-            message: error instanceof Error ? error.message : "Не удалось выполнить запрос",
-          });
-        }
+            message: isTimeout
+              ? "Превышено время ожидания ответа"
+              : error instanceof Error
+                ? error.message
+                : "Не удалось выполнить запрос",
+          },
+        ]);
       };
 
       const querySet = new Set([normalizedTitle, ...getKeywords(normalizedTitle)]);
@@ -214,8 +243,8 @@ export const Resources: React.FC<ResourcesProps> = ({
             foundProducts.forEach((product) => uniqueProducts.set(product.id, product)),
           );
 
-          results.push(
-            ...Array.from(uniqueProducts.values()).map((product) => ({
+          appendProducts(
+              Array.from(uniqueProducts.values()).map((product) => ({
               id: `dummyjson-${product.id}`,
               title: product.title,
               price: product.price,
@@ -241,8 +270,8 @@ export const Resources: React.FC<ResourcesProps> = ({
             return allTokens.some((token) => text.includes(token));
           });
 
-          results.push(
-            ...matchingProducts.map((product) => ({
+          appendProducts(
+              matchingProducts.map((product) => ({
               id: `fakestore-${product.id}`,
               title: product.title,
               price: product.price,
@@ -271,8 +300,8 @@ export const Resources: React.FC<ResourcesProps> = ({
             })
             .slice(0, 10);
 
-          results.push(
-            ...matchingProducts.map((product) => ({
+          appendProducts(
+              matchingProducts.map((product) => ({
               id: `makeup-${product.id}`,
               title: product.brand ? `${product.brand} — ${product.name}` : product.name,
               price: product.price ? Number(product.price) : undefined,
@@ -311,8 +340,8 @@ export const Resources: React.FC<ResourcesProps> = ({
             (response.itemSummaries || []).forEach((item) => uniqueItems.set(item.itemId, item)),
           );
 
-          results.push(
-            ...Array.from(uniqueItems.values()).map((item) => ({
+          appendProducts(
+              Array.from(uniqueItems.values()).map((item) => ({
               id: `ebay-${item.itemId}`,
               title: item.title,
               price: item.price ? Number(item.price.value) : undefined,
@@ -349,8 +378,8 @@ export const Resources: React.FC<ResourcesProps> = ({
             ),
           );
 
-          results.push(
-            ...Array.from(uniqueProducts.values()).map((product) => ({
+          appendProducts(
+              Array.from(uniqueProducts.values()).map((product) => ({
               id: `bestbuy-${product.sku}`,
               title: product.name,
               price: product.salePrice ?? product.regularPrice,
@@ -389,8 +418,8 @@ export const Resources: React.FC<ResourcesProps> = ({
             (response.results || []).forEach((item) => uniqueListings.set(item.listing_id, item)),
           );
 
-          results.push(
-            ...Array.from(uniqueListings.values()).map((item) => ({
+          appendProducts(
+              Array.from(uniqueListings.values()).map((item) => ({
               id: `etsy-${item.listing_id}`,
               title: item.title,
               price:
@@ -408,7 +437,7 @@ export const Resources: React.FC<ResourcesProps> = ({
         }
       };
 
-      await Promise.all([
+      await Promise.allSettled([
         dummyJsonRequest(),
         fakeStoreRequest(),
         makeupApiRequest(),
@@ -418,8 +447,6 @@ export const Resources: React.FC<ResourcesProps> = ({
       ]);
 
       if (!controller.signal.aborted) {
-        setProducts(results);
-        setErrors(nextErrors);
         setIsLoading(false);
       }
     };
