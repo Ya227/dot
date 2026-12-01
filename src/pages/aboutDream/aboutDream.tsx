@@ -7,6 +7,7 @@ import { DashboardDream } from "../../features/aboutDream/boardDream";
 import { CreatePlanDream } from "../../features/aboutDream/createPlanDream";
 import { EditPlanDream } from "../../features/aboutDream/editPlanDream";
 import { PlanDream } from "../../features/aboutDream/planDream";
+import { Resources } from "../../features/aboutDream/Resources";
 import { useGetDreamQuery, useGetDreamsQuery } from "../../services/dreamsApi";
 
 type TabType = "План" | "Доска" | "Ресурсы" | "Чат";
@@ -44,7 +45,10 @@ export const AboutDream: React.FC = () => {
         <S.DreamHeaderContainer>
           <S.DreamHeaderInfo>
             <S.DreamHeaderSubtitle>Ваша мечта</S.DreamHeaderSubtitle>
-            <S.DreamHeaderTitle>{dream?.title || "Загрузка мечты..."}</S.DreamHeaderTitle>
+             <S.DreamHeaderTitle>{dream?.title || "Загрузка мечты..."}</S.DreamHeaderTitle>
+                {dream?.description && (
+                  <S.DreamHeaderDescription>{dream.description}</S.DreamHeaderDescription>
+                )}
           </S.DreamHeaderInfo>
 
           <S.DreamHeaderProgressBlock>
@@ -112,7 +116,9 @@ export const AboutDream: React.FC = () => {
           </div>
         )}
 
-        {activeTab !== "План" && activeTab !== "Доска" && (
+        {activeTab === "Ресурсы" && <Resources dreamTitle={dream?.title || ""} />}
+
+        {activeTab === "Чат" && (
           <S.BlankTab>
             <S.BlankTabTitle>{activeTab} Section</S.BlankTabTitle>
             <S.BlankTabText>Страница пока не готова :(())</S.BlankTabText>
