@@ -3,6 +3,8 @@ import { Response } from "express";
 import { AuthRequest } from "../middleware/auth";
 import { DreamModel } from "../models";
 
+const DREAM_STATUSES = ["not_started", "active", "completed"] as const;
+
 export class DreamController {
   // Список мечт для карточек дашборда
   static async getDreams(req: AuthRequest, res: Response) {
@@ -78,6 +80,14 @@ export class DreamController {
         (typeof req.body.title !== "string" || !req.body.title.trim())
       ) {
         res.status(400).json({ message: "Название мечты не может быть пустым" });
+        return;
+      }
+      if (
+        Object.prototype.hasOwnProperty.call(req.body, "dream_status") &&
+        (typeof req.body.dream_status !== "string" ||
+          !DREAM_STATUSES.some((status) => status === req.body.dream_status))
+      ) {
+        res.status(400).json({ message: "Недопустимый статус мечты" });
         return;
       }
 

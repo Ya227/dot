@@ -43,8 +43,8 @@ export class DreamModel {
     imageUrl?: string,
   ): Promise<IDream> {
     const query = `
-      INSERT INTO dreams (user_id, title, description, target_date, image_url)
-      VALUES ($1, $2, $3, $4, $5)
+      INSERT INTO dreams (user_id, title, description, target_date, image_url, dream_status)
+      VALUES ($1, $2, $3, $4, $5, 'not_started')
       RETURNING *;
     `;
     const result = await pool.query(query, [
