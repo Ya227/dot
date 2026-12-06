@@ -6,10 +6,16 @@ import logger from "./middleware/logger";
 import routes from "./routes";
 
 const app = express();
+const allowedOrigins = (process.env.CORS_ORIGINS ?? "http://localhost:8099,https://ift-1.brojs.ru")
+  .split(",")
+  .map((origin) => origin.trim())
+  .filter(Boolean);
 
 app.use(
   cors({
-    origin: "http://localhost:8099",
+    origin: (origin, callback) => {
+      callback(null, Boolean(origin && allowedOrigins.includes(origin)));
+    },
     credentials: true,
   }),
 );

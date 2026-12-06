@@ -1,5 +1,7 @@
 import { createApi, fetchBaseQuery } from "@reduxjs/toolkit/query/react";
 
+import { API_BASE_URL } from "./apiBaseUrl";
+
 export interface User {
   id: string;
   email: string;
@@ -45,20 +47,17 @@ export interface ChangePasswordInput {
 
 // --- работа с токеном: тот же ключ, что читает dreamsApi ---
 export const getAccessToken = (): string | null =>
-  typeof window === "undefined"
-    ? null
-    : window.localStorage.getItem("dot.accessToken");
+  typeof window === "undefined" ? null : window.localStorage.getItem("dot.accessToken");
 
 export const setAccessToken = (token: string) =>
   window.localStorage.setItem("dot.accessToken", token);
 
-export const clearAccessToken = () =>
-  window.localStorage.removeItem("dot.accessToken");
+export const clearAccessToken = () => window.localStorage.removeItem("dot.accessToken");
 
 export const authApi = createApi({
   reducerPath: "authApi",
   baseQuery: fetchBaseQuery({
-    baseUrl: "http://localhost:3001/api/",
+    baseUrl: API_BASE_URL,
     prepareHeaders: (headers) => {
       const token = getAccessToken();
       if (token) headers.set("Authorization", `Bearer ${token}`);

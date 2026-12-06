@@ -260,6 +260,47 @@ describe("Auth and owner-scoped CRUD API", () => {
     habits.clear();
   });
 
+  it("allows preflight requests from the deployed frontend origin", async () => {
+    const origin = "https://ift-1.brojs.ru";
+    const response = await fetch(`${baseUrl}/api/auth/register`, {
+      method: "OPTIONS",
+      headers: {
+        Origin: origin,
+        "Access-Control-Request-Method": "POST",
+        "Access-Control-Request-Headers": "content-type",
+      },
+    });
+
+    assert.equal(response.status, 204);
+    assert.equal(response.headers.get("access-control-allow-origin"), origin);
+    assert.equal(response.headers.get("access-control-allow-credentials"), "true");
+  });
+
+  it("allows preflight requests from the local frontend origin", async () => {
+    const origin = "http://localhost:8099";
+    const response = await fetch(`${baseUrl}/api/auth/register`, {
+      method: "OPTIONS",
+      headers: {
+        Origin: origin,
+        "Access-Control-Request-Method": "POST",
+      },
+    });
+
+    assert.equal(response.headers.get("access-control-allow-origin"), origin);
+  });
+
+  it("does not allow preflight requests from an unlisted origin", async () => {
+    const response = await fetch(`${baseUrl}/api/auth/register`, {
+      method: "OPTIONS",
+      headers: {
+        Origin: "https://untrusted.example",
+        "Access-Control-Request-Method": "POST",
+      },
+    });
+
+    assert.equal(response.headers.get("access-control-allow-origin"), null);
+  });
+
   it("requires a sufficiently long JWT secret", () => {
     const secret = process.env.JWT_SECRET;
     delete process.env.JWT_SECRET;
