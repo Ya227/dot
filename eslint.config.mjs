@@ -5,7 +5,7 @@ import prettierConfig from "eslint-config-prettier";
 
 export default [
   // Глобальные игноры
-  { ignores: ["dist", "node_modules", "build", "server/dist"] },
+  { ignores: ["dist", "node_modules", "build", "server/dist", "coverage"] },
 
   // Базовые правила для всех файлов
   js.configs.recommended,

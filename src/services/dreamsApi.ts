@@ -1,5 +1,7 @@
 import { createApi, fetchBaseQuery } from "@reduxjs/toolkit/query/react";
 
+import { API_BASE_URL } from "./apiBaseUrl";
+
 export interface Dream {
   id: string;
   title: string;
@@ -101,7 +103,7 @@ const getAccessToken = (): string | null => {
 export const dreamsApi = createApi({
   reducerPath: "dreamsApi",
   baseQuery: fetchBaseQuery({
-    baseUrl: "http://localhost:3001/api/",
+    baseUrl: API_BASE_URL,
     prepareHeaders: (headers) => {
       const token = getAccessToken();
       if (token) {
@@ -156,14 +158,20 @@ export const dreamsApi = createApi({
         { type: "Plan", id },
       ],
     }),
-    createStage: builder.mutation<PlanStage, { dreamId: string; title: string; stage_order: number }>({
+    createStage: builder.mutation<
+      PlanStage,
+      { dreamId: string; title: string; stage_order: number }
+    >({
       query: ({ dreamId, title, stage_order }) => ({
         url: `dreams/${dreamId}/stages`,
         method: "POST",
         body: { title, stage_order },
       }),
     }),
-    updateStage: builder.mutation<PlanStage, { id: string; dreamId: string; title: string; status?: string; progress?: number }>({
+    updateStage: builder.mutation<
+      PlanStage,
+      { id: string; dreamId: string; title: string; status?: string; progress?: number }
+    >({
       query: ({ id, title, status, progress }) => ({
         url: `stages/${id}`,
         method: "PUT",
@@ -176,14 +184,33 @@ export const dreamsApi = createApi({
         method: "DELETE",
       }),
     }),
-    createTask: builder.mutation<PlanTask, { stageId: string; dreamId: string; title: string; deadline: string; task_order: number; is_ai_generated: boolean }>({
+    createTask: builder.mutation<
+      PlanTask,
+      {
+        stageId: string;
+        dreamId: string;
+        title: string;
+        deadline: string;
+        task_order: number;
+        is_ai_generated: boolean;
+      }
+    >({
       query: ({ stageId, title, deadline, task_order, is_ai_generated }) => ({
         url: `stages/${stageId}/tasks`,
         method: "POST",
         body: { title, deadline: deadline || null, task_order, is_ai_generated },
       }),
     }),
-    updateTask: builder.mutation<PlanTask, { id: string; dreamId: string; title?: string; deadline?: string | null; is_completed?: boolean }>({
+    updateTask: builder.mutation<
+      PlanTask,
+      {
+        id: string;
+        dreamId: string;
+        title?: string;
+        deadline?: string | null;
+        is_completed?: boolean;
+      }
+    >({
       query: ({ id, title, deadline, is_completed }) => ({
         url: `tasks/${id}`,
         method: "PATCH",
