@@ -5,10 +5,14 @@ import { API_BASE_URL } from "./apiBaseUrl";
 export interface Dream {
   id: string;
   title: string;
+  description: string | null;
   image_url: string | null;
   target_date: string | null;
   progress: number;
+  dream_status: DreamStatus;
 }
+
+export type DreamStatus = "not_started" | "active" | "completed";
 
 export interface PlanTask {
   id: string;
@@ -33,7 +37,7 @@ export interface PlanStage {
 
 export interface DreamDetails extends Dream {
   description: string | null;
-  dream_status: string;
+  dream_status: DreamStatus;
   plan_status: string;
   stages: PlanStage[];
 }
@@ -43,6 +47,15 @@ export interface CreateDreamInput {
   description: string;
   target_date: string;
   image_url: string | null;
+}
+
+export interface UpdateDreamInput {
+  id: string;
+  title: string;
+  description: string;
+  target_date: string;
+  image_url: string | null;
+  dream_status: DreamStatus;
 }
 
 export interface PlanDraftTask {
@@ -87,9 +100,13 @@ const isDreamArray = (value: unknown): value is Dream[] =>
     return (
       typeof record.id === "string" &&
       typeof record.title === "string" &&
+      (record.description === null || typeof record.description === "string") &&
       typeof record.progress === "number" &&
       (record.image_url === null || typeof record.image_url === "string") &&
-      (record.target_date === null || typeof record.target_date === "string")
+      (record.target_date === null || typeof record.target_date === "string") &&
+      (record.dream_status === "not_started" ||
+        record.dream_status === "active" ||
+        record.dream_status === "completed")
     );
   });
 
@@ -146,7 +163,10 @@ export const dreamsApi = createApi({
       }),
       invalidatesTags: [{ type: "Dream", id: "LIST" }],
     }),
-    updateDream: builder.mutation<Dream, { id: string; progress?: number }>({
+    updateDream: builder.mutation<
+      Dream,
+      Partial<Omit<UpdateDreamInput, "id">> & { id: string; progress?: number }
+    >({
       query: ({ id, ...body }) => ({
         url: `dreams/${id}`,
         method: "PUT",
@@ -158,10 +178,18 @@ export const dreamsApi = createApi({
         { type: "Plan", id },
       ],
     }),
-    createStage: builder.mutation<
-      PlanStage,
-      { dreamId: string; title: string; stage_order: number }
-    >({
+    deleteDream: builder.mutation<void, string>({
+      query: (id) => ({
+        url: `dreams/${id}`,
+        method: "DELETE",
+      }),
+      invalidatesTags: (_result, _error, id) => [
+        { type: "Dream", id },
+        { type: "Dream", id: "LIST" },
+        { type: "Plan", id },
+      ],
+    }),
+    createStage: builder.mutation<PlanStage, { dreamId: string; title: string; stage_order: number }>({
       query: ({ dreamId, title, stage_order }) => ({
         url: `dreams/${dreamId}/stages`,
         method: "POST",
@@ -231,6 +259,7 @@ export const {
   useGetDreamQuery,
   useCreateDreamMutation,
   useUpdateDreamMutation,
+  useDeleteDreamMutation,
   useCreateStageMutation,
   useUpdateStageMutation,
   useDeleteStageMutation,

@@ -1,15 +1,21 @@
-import React from "react";
+import React, { useState } from "react";
 
 import styled from "@emotion/styled";
 import { useNavigate } from "react-router-dom";
 
 import im1 from "../../public/default.jpg";
 import { WelcomeBanner } from "../components/welcomeBanner/welcomeBanner";
+import { CreateDreamForm } from "../features/createDreamForm/createDreamForm";
 import { DreamCard } from "../features/dreamCard/dreamCard";
 import { StreakCard } from "../features/streakCard/streakCard";
 import { WeekProgress } from "../features/weekProgress/weekProgress";
 import { useGetMeQuery } from "../services/authApi";
-import { getApiErrorMessage, useGetDreamsQuery } from "../services/dreamsApi";
+import {
+  Dream,
+  getApiErrorMessage,
+  useDeleteDreamMutation,
+  useGetDreamsQuery,
+} from "../services/dreamsApi";
 
 const PageContainer = styled.div`
   max-width: 1280px;
@@ -44,6 +50,37 @@ const GridMessage = styled.p`
   color: var(--muted);
 `;
 
+const ModalBackdrop = styled.div`
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  overflow-y: auto;
+  background: rgba(17, 24, 39, 0.65);
+`;
+
+const ModalDialog = styled.div`
+  position: relative;
+  width: min(640px, 100%);
+  margin: auto;
+`;
+
+const ModalCloseButton = styled.button`
+  position: absolute;
+  z-index: 1;
+  top: 12px;
+  right: 12px;
+  padding: 8px 12px;
+  border: 0;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.18);
+  color: #ffffff;
+  cursor: pointer;
+`;
+
 const formatTargetDate = (targetDate: string | null): string => {
   if (!targetDate) {
     return "Дата не указана";
@@ -74,6 +111,22 @@ function Dashboard() {
   const { data: dreams = [], isLoading, error } = useGetDreamsQuery();
   const loadError = getApiErrorMessage(error, "Не удалось загрузить список мечт");
   const username = user?.first_name?.trim() || user?.email.split("@")[0] || "пользователь";
+  const [deleteDream] = useDeleteDreamMutation();
+  const [editingDream, setEditingDream] = useState<Dream | null>(null);
+  const [actionError, setActionError] = useState("");
+
+  const handleDeleteDream = async (dream: Dream) => {
+    if (!window.confirm(`Удалить мечту «${dream.title}»?`)) {
+      return;
+    }
+
+    setActionError("");
+    try {
+      await deleteDream(dream.id).unwrap();
+    } catch (deleteError) {
+      setActionError(getApiErrorMessage(deleteError, "Не удалось удалить мечту"));
+    }
+  };
 
   return (
     <PageContainer>
@@ -86,6 +139,7 @@ function Dashboard() {
       <DashboardLayout>
         <div>
           <CardsGrid>
+            {actionError && <GridMessage role="alert">{actionError}</GridMessage>}
             {isLoading ? (
               <GridMessage role="status">Загружаем мечты...</GridMessage>
             ) : error ? (
@@ -101,7 +155,10 @@ function Dashboard() {
                   title={dream.title}
                   progress={dream.progress}
                   targetDate={formatTargetDate(dream.target_date)}
+                  status={dream.dream_status}
                   onContinueChat={() => navigate(`/aboutDream/${dream.id}`)}
+                  onEdit={() => setEditingDream(dream)}
+                  onDelete={() => void handleDeleteDream(dream)}
                 />
               ))
             )}
@@ -113,6 +170,32 @@ function Dashboard() {
           <WeekProgress />
         </Sidebar>
       </DashboardLayout>
+
+      {editingDream && (
+        <ModalBackdrop
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget) {
+              setEditingDream(null);
+            }
+          }}
+        >
+          <ModalDialog role="dialog" aria-modal="true" aria-label="Редактирование мечты">
+            <ModalCloseButton
+              type="button"
+              aria-label="Закрыть"
+              onClick={() => setEditingDream(null)}
+            >
+              Закрыть
+            </ModalCloseButton>
+            <CreateDreamForm
+              key={editingDream.id}
+              dream={editingDream}
+              onSubmit={() => setEditingDream(null)}
+              onCancel={() => setEditingDream(null)}
+            />
+          </ModalDialog>
+        </ModalBackdrop>
+      )}
     </PageContainer>
   );
 }
