@@ -1,9 +1,14 @@
 import { Router } from "express";
 
+import { PlanAiController } from "../controllers/PlanAiController";
 import { PlanController } from "../controllers/PlanController";
 import { authenticate } from "../middleware/auth";
 
 const router = Router();
+
+// Маршруты для генерации и ревизии плана с использованием AI
+router.post("/dreams/:dreamId/plan/generate", authenticate, PlanAiController.generate);
+router.post("/dreams/:dreamId/plan/revise", authenticate, PlanAiController.revise);
 
 // Маршруты для этапов (привязаны к конкретной мечте)
 router.post("/dreams/:dreamId/stages", authenticate, PlanController.createStage);

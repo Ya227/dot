@@ -6,10 +6,12 @@ import { Request, Response, NextFunction } from "express";
  */
 export class AppError extends Error {
   public statusCode: number;
+  public code?: string;
 
-  constructor(message: string, statusCode: number) {
+  constructor(message: string, statusCode: number, code?: string) {
     super(message);
     this.statusCode = statusCode;
+    this.code = code;
     this.name = "AppError";
   }
 }
@@ -26,10 +28,12 @@ const errorHandler = (
 ): void => {
   // Если это наша кастомная ошибка — используем её статус
   if (err instanceof AppError) {
-    res.status(err.statusCode).json({
+    const body: { success: false; message: string; code?: string } = {
       success: false,
       message: err.message,
-    });
+    };
+    if (err.code) body.code = err.code;
+    res.status(err.statusCode).json(body);
     return;
   }
 
