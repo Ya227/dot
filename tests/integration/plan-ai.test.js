@@ -89,4 +89,22 @@ describe("AI plan API configuration errors", () => {
     const response = await request(`/api/dreams/${DREAM_ID}/plan/generate`);
     assert.equal(response.status, 401);
   });
+
+  it("requires authentication before a proposal can be confirmed", async () => {
+    const response = await request(
+      `/api/dreams/${DREAM_ID}/plan/proposals/00000000-0000-4000-8000-000000000103/confirm`,
+    );
+    assert.equal(response.status, 401);
+  });
+
+  it("rejects an invalid proposal ID before calling the service", async () => {
+    const token = createAccessToken({ id: USER_ID, email: "ai-test@example.com" });
+    const response = await request(`/api/dreams/${DREAM_ID}/plan/revise`, {
+      token,
+      body: { instruction: "Уточни план", proposalId: "not-a-uuid" },
+    });
+
+    assert.equal(response.status, 400);
+    assert.equal(response.body.code, "INVALID_PROPOSAL_ID");
+  });
 });

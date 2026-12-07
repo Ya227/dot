@@ -46,7 +46,12 @@ describe("GigaChat plan provider", () => {
       },
     );
 
-    const dream = { id: "dream-id", title: "Учиться готовить", description: null, target_date: null };
+    const dream = {
+      id: "dream-id",
+      title: "Учиться готовить",
+      description: null,
+      target_date: null,
+    };
     assert.deepEqual(await provider.generatePlan(dream), validPlan);
     assert.deepEqual(await provider.generatePlan(dream), validPlan);
 
@@ -55,10 +60,7 @@ describe("GigaChat plan provider", () => {
     assert.equal(authCalls.length, 1);
     assert.equal(completionCalls.length, 2);
     assert.equal(authCalls[0].init.headers.Authorization, "Basic test-authorization-key");
-    assert.equal(
-      new URLSearchParams(authCalls[0].init.body).get("scope"),
-      "GIGACHAT_API_PERS",
-    );
+    assert.equal(new URLSearchParams(authCalls[0].init.body).get("scope"), "GIGACHAT_API_PERS");
 
     const requestBody = JSON.parse(completionCalls[0].init.body);
     assert.equal(requestBody.model, "GigaChat-2-Pro");
@@ -89,7 +91,12 @@ describe("GigaChat plan provider", () => {
         );
       },
     );
-    const dream = { id: "dream-id", title: "Учиться готовить", description: null, target_date: null };
+    const dream = {
+      id: "dream-id",
+      title: "Учиться готовить",
+      description: null,
+      target_date: null,
+    };
 
     await provider.generatePlan(dream);
     await provider.generatePlan(dream);
@@ -118,7 +125,12 @@ describe("GigaChat plan provider", () => {
         );
       },
     );
-    const dream = { id: "dream-id", title: "Учиться готовить", description: null, target_date: null };
+    const dream = {
+      id: "dream-id",
+      title: "Учиться готовить",
+      description: null,
+      target_date: null,
+    };
     const stage = {
       id: "stage-id",
       dream_id: dream.id,
@@ -156,8 +168,24 @@ describe("GigaChat plan provider", () => {
       ],
     };
 
+    const pendingDraft = {
+      stages: [
+        {
+          title: "Новый вариант",
+          tasks: [
+            {
+              title: "Подобрать простые рецепты",
+              description: "Начать с одного блюда",
+              deadline: null,
+            },
+          ],
+        },
+      ],
+    };
+
     await provider.generatePlan(dream);
     await provider.revisePlan(dream, [stage], "Сделай оставшиеся шаги короче");
+    await provider.revisePlan(dream, [stage], "Сделай ещё проще", pendingDraft);
 
     assert.equal(completionBodies[0].messages[0].role, "system");
     assert.equal(completionBodies[0].messages[0].content, PLAN_GENERATION_SYSTEM_PROMPT);
@@ -173,6 +201,17 @@ describe("GigaChat plan provider", () => {
     assert.match(revisionMessage, /Скорректируй незавершённую часть плана/);
     assert.equal(revisionContext.user_instruction, "Сделай оставшиеся шаги короче");
     assert.equal(revisionContext.completed_tasks_to_preserve[0].tasks[0].title, "Выбрать цель");
+
+    const iterativeRevisionMessage = completionBodies[2].messages[1].content;
+    const iterativeContextJson = iterativeRevisionMessage.match(/\{"today":.*\}$/);
+    assert.ok(iterativeContextJson);
+    const iterativeContext = JSON.parse(iterativeContextJson[0]);
+    assert.equal(iterativeContext.user_instruction, "Сделай ещё проще");
+    assert.equal(
+      iterativeContext.current_unfinished_plan[0].tasks[0].title,
+      "Подобрать простые рецепты",
+    );
+    assert.equal(iterativeContext.completed_tasks_to_preserve[0].tasks[0].title, "Выбрать цель");
   });
 
   it("reports token-limited completions as truncated", async () => {
@@ -229,6 +268,24 @@ describe("GigaChat plan provider", () => {
     );
   });
 
+  it("rejects extra fields and plans that exceed supported bounds", () => {
+    assert.throws(
+      () => parsePlanDraft({ ...validPlan, metadata: "unexpected" }),
+      (error) => error.code === "AI_INVALID_RESPONSE" && error.statusCode === 502,
+    );
+
+    const oversizedPlan = {
+      stages: Array.from({ length: 21 }, (_, index) => ({
+        title: `Этап ${index + 1}`,
+        tasks: [{ title: "Задача", description: "", deadline: "" }],
+      })),
+    };
+    assert.throws(
+      () => parsePlanDraft(oversizedPlan),
+      (error) => error.code === "AI_INVALID_RESPONSE" && error.statusCode === 502,
+    );
+  });
+
   it("does not expose transport failures or credentials in client errors", async () => {
     const secret = "private-test-auth-key";
     const provider = new GigaChatPlanProvider(
@@ -245,9 +302,7 @@ describe("GigaChat plan provider", () => {
         description: null,
         target_date: null,
       }),
-      (error) =>
-        error.code === "AI_PROVIDER_UNAVAILABLE" &&
-        !error.message.includes(secret),
+      (error) => error.code === "AI_PROVIDER_UNAVAILABLE" && !error.message.includes(secret),
     );
   });
 });
@@ -308,7 +363,10 @@ describe("Plan AI persistence", () => {
           return {
             rows: [...tasks.values()]
               .filter((task) => ids.has(task.stage_id))
-              .sort((left, right) => left.stage_id.localeCompare(right.stage_id) || left.task_order - right.task_order)
+              .sort(
+                (left, right) =>
+                  left.stage_id.localeCompare(right.stage_id) || left.task_order - right.task_order,
+              )
               .map((task) => ({ ...task })),
           };
         }

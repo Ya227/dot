@@ -1,3 +1,5 @@
+import { PoolClient } from "pg";
+
 import pool from "./database";
 import { IPlanTask } from "./PlanTask";
 
@@ -14,13 +16,18 @@ export interface IPlanStage {
 }
 
 export class PlanStageModel {
-  static async create(dreamId: string, title: string, stageOrder: number): Promise<IPlanStage> {
+  static async create(
+    dreamId: string,
+    title: string,
+    stageOrder: number,
+    client?: PoolClient,
+  ): Promise<IPlanStage> {
     const query = `
       INSERT INTO plan_stages (dream_id, title, stage_order)
       VALUES ($1, $2, $3)
       RETURNING *;
     `;
-    const result = await pool.query(query, [dreamId, title, stageOrder]);
+    const result = await (client ?? pool).query(query, [dreamId, title, stageOrder]);
     return result.rows[0];
   }
 

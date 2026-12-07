@@ -1,3 +1,5 @@
+import { PoolClient } from "pg";
+
 import pool from "./database";
 
 export interface IPlanTask {
@@ -21,13 +23,14 @@ export class PlanTaskModel {
     taskOrder: number,
     deadline?: Date | string,
     isAiGenerated: boolean = false,
+    client?: PoolClient,
   ): Promise<IPlanTask> {
     const query = `
       INSERT INTO plan_tasks (stage_id, title, description, task_order, deadline, is_ai_generated)
       VALUES ($1, $2, $3, $4, $5, $6)
       RETURNING *;
     `;
-    const result = await pool.query(query, [
+    const result = await (client ?? pool).query(query, [
       stageId,
       title,
       description,
@@ -68,7 +71,9 @@ export class PlanTaskModel {
   static async updateById(
     id: string,
     userId: string,
-    data: Partial<Pick<IPlanTask, "title" | "description" | "deadline" | "is_completed" | "task_order">>,
+    data: Partial<
+      Pick<IPlanTask, "title" | "description" | "deadline" | "is_completed" | "task_order">
+    >,
   ): Promise<IPlanTask | undefined> {
     const fields = ["title", "description", "deadline", "is_completed", "task_order"] as const;
     const values: unknown[] = [];
