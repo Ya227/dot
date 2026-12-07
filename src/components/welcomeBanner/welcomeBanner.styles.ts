@@ -41,9 +41,31 @@ export const TitleWrapper = styled.div`
     margin: 0;
   }
 
-  span {
-    font-size: 32px;
-    line-height: 1;
+`;
+
+export const WelcomeStar = styled.span`
+  display: inline-block;
+  color: var(--purple);
+  font-size: 32px;
+  line-height: 1;
+  transform-origin: center;
+  animation: welcome-star-twinkle 2.4s ease-in-out infinite;
+
+  @keyframes welcome-star-twinkle {
+    0%,
+    100% {
+      opacity: 0.75;
+      transform: scale(0.9) rotate(-8deg);
+    }
+
+    50% {
+      opacity: 1;
+      transform: scale(1.12) rotate(8deg);
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
   }
 `;
 
