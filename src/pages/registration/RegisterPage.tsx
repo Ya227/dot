@@ -1,4 +1,4 @@
-import React, { useState, FormEvent } from "react";
+import React, { useId, useState, FormEvent } from "react";
 
 import { Link, useNavigate } from "react-router-dom";
 
@@ -6,12 +6,12 @@ import * as S from "./RegisterPage.styles";
 import { useRegisterMutation, setAccessToken } from "../../services/authApi";
 import { getApiErrorMessage } from "../../services/dreamsApi";
 
-// Пароль: 8–72 байта (в UTF-8 кириллица = 2 байта на символ)
+const emailRegex = /^\S+@\S+\.\S+$/;
+
 const passwordByteLength = (s: string) => new TextEncoder().encode(s).length;
 
 export const RegisterPage = () => {
   const navigate = useNavigate();
-  const [error, setError] = useState<string>("");
   const [register, { isLoading }] = useRegisterMutation();
 
   const [formData, setFormData] = useState({
@@ -22,33 +22,66 @@ export const RegisterPage = () => {
     confirmPassword: "",
   });
 
+  const [fieldErrors, setFieldErrors] = useState<{
+    email?: string;
+    password?: string;
+    confirmPassword?: string;
+  }>({});
+  const [formError, setFormError] = useState<string>("");
+
+  const emailId = useId();
+  const passwordId = useId();
+  const confirmPasswordId = useId();
+  const emailErrorId = useId();
+  const passwordErrorId = useId();
+  const confirmErrorId = useId();
+
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const { name, value } = e.target;
     setFormData((prev) => ({ ...prev, [name]: value }));
-    if (error) setError("");
+    if (fieldErrors[name as keyof typeof fieldErrors]) {
+      setFieldErrors((prev) => ({ ...prev, [name]: undefined }));
+    }
+    if (formError) setFormError("");
+  };
+
+  const validate = () => {
+    const errors: typeof fieldErrors = {};
+
+    if (!formData.email.trim()) {
+      errors.email = "Введите email";
+    } else if (!emailRegex.test(formData.email.trim())) {
+      errors.email = "Некорректный формат email";
+    }
+
+    if (!formData.password) {
+      errors.password = "Введите пароль";
+    } else {
+      const len = passwordByteLength(formData.password);
+      if (len < 8 || len > 72) {
+        errors.password = "Пароль должен быть от 8 до 72 байт";
+      }
+    }
+
+    if (!formData.confirmPassword) {
+      errors.confirmPassword = "Повторите пароль";
+    } else if (formData.password !== formData.confirmPassword) {
+      errors.confirmPassword = "Пароли не совпадают";
+    }
+
+    return errors;
   };
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
-    setError("");
+    setFormError("");
 
-    if (!formData.email.trim() || !formData.password) {
-      setError("Пожалуйста, заполните email и пароль");
+    const errors = validate();
+    if (Object.keys(errors).length > 0) {
+      setFieldErrors(errors);
       return;
     }
-    if (!/^\S+@\S+\.\S+$/.test(formData.email)) {
-      setError("Введите корректный email");
-      return;
-    }
-    const pwdBytes = passwordByteLength(formData.password);
-    if (pwdBytes < 8 || pwdBytes > 72) {
-      setError("Пароль должен быть от 8 до 72 байт");
-      return;
-    }
-    if (formData.password !== formData.confirmPassword) {
-      setError("Пароли не совпадают");
-      return;
-    }
+    setFieldErrors({});
 
     try {
       const data = await register({
@@ -63,13 +96,13 @@ export const RegisterPage = () => {
     } catch (err: unknown) {
       const status =
         typeof err === "object" && err !== null && "status" in err ? err.status : undefined;
-      // 409 — email занят
+
       if (status === 409) {
-        setError("Этот email уже зарегистрирован");
+        setFormError("Этот email уже зарегистрирован");
       } else if (status === 400) {
-        setError(getApiErrorMessage(err, "Проверьте правильность заполнения полей"));
+        setFormError(getApiErrorMessage(err, "Проверьте правильность заполнения полей"));
       } else {
-        setError(getApiErrorMessage(err, "Не удалось зарегистрироваться"));
+        setFormError(getApiErrorMessage(err, "Не удалось зарегистрироваться"));
       }
     }
   };
@@ -85,10 +118,15 @@ export const RegisterPage = () => {
           <p>Начните свой путь к мечте вместе с Dot</p>
         </S.Header>
 
-        {error && <S.ErrorMessage>{error}</S.ErrorMessage>}
+        {formError && (
+          <S.ErrorMessage role="alert" aria-live="assertive">
+            {formError}
+          </S.ErrorMessage>
+        )}
 
         <form
           onSubmit={handleSubmit}
+          noValidate
           style={{ display: "flex", flexDirection: "column", gap: "20px" }}
         >
           <S.InputGroup>
@@ -100,6 +138,7 @@ export const RegisterPage = () => {
               placeholder="Анна"
               value={formData.firstName}
               onChange={handleChange}
+              autoComplete="given-name"
             />
           </S.InputGroup>
 
@@ -112,43 +151,71 @@ export const RegisterPage = () => {
               placeholder="Иванова"
               value={formData.lastName}
               onChange={handleChange}
+              autoComplete="family-name"
             />
           </S.InputGroup>
 
           <S.InputGroup>
-            <label htmlFor="email">Email</label>
+            <label htmlFor={emailId}>Email</label>
             <input
               type="email"
-              id="email"
+              id={emailId}
               name="email"
               placeholder="you@example.com"
               value={formData.email}
               onChange={handleChange}
+              autoComplete="email"
+              required
+              aria-invalid={!!fieldErrors.email}
+              aria-describedby={fieldErrors.email ? emailErrorId : undefined}
             />
+            {fieldErrors.email && (
+              <span id={emailErrorId} role="alert" style={{ color: "#ef4444", fontSize: 13 }}>
+                {fieldErrors.email}
+              </span>
+            )}
           </S.InputGroup>
 
           <S.InputGroup>
-            <label htmlFor="password">Пароль</label>
+            <label htmlFor={passwordId}>Пароль</label>
             <input
               type="password"
-              id="password"
+              id={passwordId}
               name="password"
               placeholder="Минимум 8 символов"
               value={formData.password}
               onChange={handleChange}
+              autoComplete="new-password"
+              required
+              aria-invalid={!!fieldErrors.password}
+              aria-describedby={fieldErrors.password ? passwordErrorId : undefined}
             />
+            {fieldErrors.password && (
+              <span id={passwordErrorId} role="alert" style={{ color: "#ef4444", fontSize: 13 }}>
+                {fieldErrors.password}
+              </span>
+            )}
           </S.InputGroup>
 
           <S.InputGroup>
-            <label htmlFor="confirmPassword">Повторите пароль</label>
+            <label htmlFor={confirmPasswordId}>Повторите пароль</label>
             <input
               type="password"
-              id="confirmPassword"
+              id={confirmPasswordId}
               name="confirmPassword"
               placeholder="Еще раз пароль"
               value={formData.confirmPassword}
               onChange={handleChange}
+              autoComplete="new-password"
+              required
+              aria-invalid={!!fieldErrors.confirmPassword}
+              aria-describedby={fieldErrors.confirmPassword ? confirmErrorId : undefined}
             />
+            {fieldErrors.confirmPassword && (
+              <span id={confirmErrorId} role="alert" style={{ color: "#ef4444", fontSize: 13 }}>
+                {fieldErrors.confirmPassword}
+              </span>
+            )}
           </S.InputGroup>
 
           <S.SubmitButton type="submit" disabled={isLoading}>
