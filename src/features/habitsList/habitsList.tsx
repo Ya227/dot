@@ -5,7 +5,7 @@ import * as S from "./habitsList.styles";
 export interface HabitItem {
   id: string;
   title: string;
-  streakDays: number;
+  completedCount: number;
   /** Заглушка связи привычки с мечтой */
   dreamId: string | null;
   dreamTitle?: string;
@@ -26,7 +26,7 @@ export const MOCK_HABITS: HabitItem[] = [
   {
     id: "habit-1",
     title: "Читать 20 минут",
-    streakDays: 12,
+    completedCount: 12,
     dreamId: "dream-stub-1",
     dreamTitle: "Мечта #1 (заглушка)",
     dreamImageUrl: null,
@@ -35,7 +35,7 @@ export const MOCK_HABITS: HabitItem[] = [
   {
     id: "habit-2",
     title: "Утренняя йога",
-    streakDays: 8,
+    completedCount: 8,
     dreamId: "dream-stub-2",
     dreamTitle: "Мечта #2 (заглушка)",
     dreamImageUrl: null,
@@ -44,7 +44,7 @@ export const MOCK_HABITS: HabitItem[] = [
   {
     id: "habit-3",
     title: "Практика благодарности",
-    streakDays: 21,
+    completedCount: 21,
     dreamId: "dream-stub-1",
     dreamTitle: "Мечта #1 (заглушка)",
     dreamImageUrl: null,
@@ -53,7 +53,7 @@ export const MOCK_HABITS: HabitItem[] = [
   {
     id: "habit-4",
     title: "15 минут для мечты",
-    streakDays: 5,
+    completedCount: 5,
     dreamId: "dream-stub-3",
     dreamTitle: "Котокафе (заглушка)",
     dreamImageUrl: null,
@@ -61,21 +61,21 @@ export const MOCK_HABITS: HabitItem[] = [
   },
 ];
 
-const getStreakWord = (days: number): string => {
-  const safeDays = Math.max(0, Math.floor(days));
-  const mod10 = safeDays % 10;
-  const mod100 = safeDays % 100;
+const getCompletionText = (count: number): string => {
+  const safeCount = Math.max(0, Math.floor(count));
+  const mod10 = safeCount % 10;
+  const mod100 = safeCount % 100;
 
-  if (mod100 >= 11 && mod100 <= 19) {
-    return `${safeDays} дней подряд`;
-  }
-  if (mod10 === 1) {
-    return `${safeDays} день подряд`;
-  }
-  if (mod10 >= 2 && mod10 <= 4) {
-    return `${safeDays} дня подряд`;
-  }
-  return `${safeDays} дней подряд`;
+  const word =
+    mod100 >= 11 && mod100 <= 19
+      ? "раз"
+      : mod10 === 1
+        ? "раз"
+        : mod10 >= 2 && mod10 <= 4
+          ? "раза"
+          : "раз";
+
+  return `Выполнено ${safeCount} ${word}`;
 };
 
 const DreamPlaceholderIcon: React.FC = () => (
@@ -127,6 +127,10 @@ export const HabitsList: React.FC<HabitsListProps> = ({
         );
         return {
           ...item,
+          completedCount: Math.max(
+            0,
+            item.completedCount + (nextCompleted ? 1 : -1),
+          ),
           weekDays: updatedDays,
         };
       }),
@@ -164,7 +168,7 @@ export const HabitsList: React.FC<HabitsListProps> = ({
                     <S.DreamTag title={habit.dreamTitle}>{habit.dreamTitle}</S.DreamTag>
                   )}
                 </S.HabitTitleRow>
-                <S.StreakText>{getStreakWord(habit.streakDays)}</S.StreakText>
+                <S.CompletionText>{getCompletionText(habit.completedCount)}</S.CompletionText>
               </S.HabitTextGroup>
             </S.HabitInfo>
 
