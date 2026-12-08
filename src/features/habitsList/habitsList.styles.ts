@@ -122,7 +122,7 @@ export const DreamTag = styled.span`
   text-overflow: ellipsis;
 `;
 
-export const StreakText = styled.p`
+export const CompletionText = styled.p`
   color: var(--muted);
   font-size: 0.82rem;
   font-weight: 400;

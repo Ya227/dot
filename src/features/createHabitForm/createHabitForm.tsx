@@ -5,7 +5,6 @@ import * as S from "./createHabitForm.styles";
 export interface HabitFormData {
   title: string;
   dreamTitle: string;
-  streakDays: number;
 }
 
 interface CreateHabitFormProps {
@@ -17,28 +16,19 @@ export const CreateHabitForm: React.FC<CreateHabitFormProps> = ({ onSubmit, onCa
   const [title, setTitle] = useState("");
   const [dreamTitle, setDreamTitle] = useState("");
   const [titleError, setTitleError] = useState("");
-  const [streakDays, setStreakDays] = useState("0");
-  const [streakDaysError, setStreakDaysError] = useState("");
 
   const handleSubmit = (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const normalizedTitle = title.trim();
-    const parsedStreakDays = Number(streakDays);
 
     if (!normalizedTitle) {
       setTitleError("Введите название привычки");
       return;
     }
 
-    if (!streakDays.trim() || !Number.isSafeInteger(parsedStreakDays) || parsedStreakDays < 0) {
-      setStreakDaysError("Укажите целое число дней от 0");
-      return;
-    }
-
     onSubmit({
       title: normalizedTitle,
       dreamTitle: dreamTitle.trim(),
-      streakDays: parsedStreakDays,
     });
   };
 
@@ -78,26 +68,6 @@ export const CreateHabitForm: React.FC<CreateHabitFormProps> = ({ onSubmit, onCa
               }}
             />
             {titleError && <S.ErrorMessage role="alert">{titleError}</S.ErrorMessage>}
-          </S.FormGroup>
-
-          <S.FormGroup>
-            <S.Label htmlFor="habit-streak-days">Сколько дней подряд?</S.Label>
-            <S.Input
-              id="habit-streak-days"
-              type="number"
-              min="0"
-              step="1"
-              placeholder="Например: 12"
-              value={streakDays}
-              hasError={Boolean(streakDaysError)}
-              onChange={(event) => {
-                setStreakDays(event.target.value);
-                setStreakDaysError("");
-              }}
-            />
-            {streakDaysError && (
-              <S.ErrorMessage role="alert">{streakDaysError}</S.ErrorMessage>
-            )}
           </S.FormGroup>
 
           <S.FormGroup>

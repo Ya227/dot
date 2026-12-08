@@ -24,6 +24,10 @@ function Habits() {
         habit.id === habitId
           ? {
               ...habit,
+              completedCount: Math.max(
+                0,
+                habit.completedCount + (nextCompleted ? 1 : -1),
+              ),
               weekDays: habit.weekDays.map((completed, index) =>
                 index === dayIndex ? nextCompleted : completed,
               ),
@@ -33,12 +37,12 @@ function Habits() {
     );
   };
 
-  const handleCreateHabit = ({ title, dreamTitle, streakDays }: HabitFormData) => {
+  const handleCreateHabit = ({ title, dreamTitle }: HabitFormData) => {
     setHabits((previousHabits) => [
       {
         id: `habit-${Date.now()}`,
         title,
-        streakDays,
+        completedCount: 0,
         dreamId: null,
         dreamTitle: dreamTitle || undefined,
         dreamImageUrl: null,
