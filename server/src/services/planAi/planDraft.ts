@@ -1,17 +1,25 @@
 import { PlanDraft, PlanDraftStage, PlanDraftTask } from "./types";
 import { AppError } from "../../middleware/errorHandler";
 
+const MAX_STAGES = 20;
+const MAX_TASKS_PER_STAGE = 20;
+const MAX_TOTAL_TASKS = 100;
+
 export const planDraftSchema = {
   type: "object",
   properties: {
     stages: {
       type: "array",
+      minItems: 1,
+      maxItems: MAX_STAGES,
       items: {
         type: "object",
         properties: {
           title: { type: "string", minLength: 1, maxLength: 255 },
           tasks: {
             type: "array",
+            minItems: 1,
+            maxItems: MAX_TASKS_PER_STAGE,
             items: {
               type: "object",
               properties: {
@@ -19,6 +27,7 @@ export const planDraftSchema = {
                 description: { type: "string", maxLength: 2000 },
                 deadline: {
                   type: "string",
+                  maxLength: 10,
                   description: "Дата YYYY-MM-DD или пустая строка, если срок неизвестен",
                 },
               },
@@ -39,8 +48,11 @@ export const planDraftSchema = {
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
 
+const hasOnlyKeys = (value: Record<string, unknown>, keys: string[]) =>
+  Object.keys(value).every((key) => keys.includes(key));
+
 const parseTask = (value: unknown): PlanDraftTask => {
-  if (!isRecord(value)) {
+  if (!isRecord(value) || !hasOnlyKeys(value, ["title", "description", "deadline"])) {
     throw new AppError("Модель вернула задачу неверного формата", 502, "AI_INVALID_RESPONSE");
   }
 
@@ -78,12 +90,18 @@ const parseTask = (value: unknown): PlanDraftTask => {
 };
 
 const parseStage = (value: unknown): PlanDraftStage => {
-  if (!isRecord(value)) {
+  if (!isRecord(value) || !hasOnlyKeys(value, ["title", "tasks"])) {
     throw new AppError("Модель вернула этап неверного формата", 502, "AI_INVALID_RESPONSE");
   }
 
   const title = typeof value.title === "string" ? value.title.trim() : "";
-  if (!title || title.length > 255 || !Array.isArray(value.tasks) || value.tasks.length === 0) {
+  if (
+    !title ||
+    title.length > 255 ||
+    !Array.isArray(value.tasks) ||
+    value.tasks.length === 0 ||
+    value.tasks.length > MAX_TASKS_PER_STAGE
+  ) {
     throw new AppError("Модель вернула этап неверного формата", 502, "AI_INVALID_RESPONSE");
   }
 
@@ -91,9 +109,21 @@ const parseStage = (value: unknown): PlanDraftStage => {
 };
 
 export const parsePlanDraft = (value: unknown): PlanDraft => {
-  if (!isRecord(value) || !Array.isArray(value.stages) || value.stages.length === 0) {
+  if (
+    !isRecord(value) ||
+    !hasOnlyKeys(value, ["stages"]) ||
+    !Array.isArray(value.stages) ||
+    value.stages.length === 0 ||
+    value.stages.length > MAX_STAGES
+  ) {
     throw new AppError("Модель вернула пустой или неверный план", 502, "AI_INVALID_RESPONSE");
   }
 
-  return { stages: value.stages.map(parseStage) };
+  const stages = value.stages.map(parseStage);
+  const totalTasks = stages.reduce((total, stage) => total + stage.tasks.length, 0);
+  if (totalTasks > MAX_TOTAL_TASKS) {
+    throw new AppError("Модель вернула слишком большой план", 502, "AI_INVALID_RESPONSE");
+  }
+
+  return { stages };
 };

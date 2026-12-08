@@ -9,6 +9,11 @@ const router = Router();
 // Маршруты для генерации и ревизии плана с использованием AI
 router.post("/dreams/:dreamId/plan/generate", authenticate, PlanAiController.generate);
 router.post("/dreams/:dreamId/plan/revise", authenticate, PlanAiController.revise);
+router.post(
+  "/dreams/:dreamId/plan/proposals/:proposalId/confirm",
+  authenticate,
+  PlanAiController.confirmRevision,
+);
 
 // Маршруты для этапов (привязаны к конкретной мечте)
 router.post("/dreams/:dreamId/stages", authenticate, PlanController.createStage);

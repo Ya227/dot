@@ -36,5 +36,6 @@ export interface PlanGenerationProvider {
     dream: PlanDreamContext,
     currentStages: ExistingPlanStage[],
     instruction: string,
+    currentDraft?: PlanDraft,
   ): Promise<PlanDraft>;
 }

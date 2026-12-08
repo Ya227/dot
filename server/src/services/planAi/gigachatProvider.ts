@@ -52,6 +52,7 @@ export class GigaChatPlanProvider implements PlanGenerationProvider {
     dream: PlanDreamContext,
     currentStages: ExistingPlanStage[],
     instruction: string,
+    currentDraft?: PlanDraft,
   ): Promise<PlanDraft> {
     const completedStages = currentStages
       .map((stage) => ({
@@ -65,18 +66,27 @@ export class GigaChatPlanProvider implements PlanGenerationProvider {
           })),
       }))
       .filter((stage) => stage.tasks.length > 0);
-    const unfinishedStages = currentStages
-      .map((stage) => ({
-        title: stage.title,
-        tasks: stage.tasks
-          .filter((task) => !task.is_completed)
-          .map((task) => ({
+    const unfinishedStages = currentDraft
+      ? currentDraft.stages.map((stage) => ({
+          title: stage.title,
+          tasks: stage.tasks.map((task) => ({
             title: task.title,
             description: task.description,
             deadline: task.deadline,
           })),
-      }))
-      .filter((stage) => stage.tasks.length > 0);
+        }))
+      : currentStages
+          .map((stage) => ({
+            title: stage.title,
+            tasks: stage.tasks
+              .filter((task) => !task.is_completed)
+              .map((task) => ({
+                title: task.title,
+                description: task.description,
+                deadline: task.deadline,
+              })),
+          }))
+          .filter((stage) => stage.tasks.length > 0);
 
     const context = {
       today: new Date().toISOString().slice(0, 10),
