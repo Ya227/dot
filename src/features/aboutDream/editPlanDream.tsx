@@ -2,7 +2,7 @@ import React, { useState } from "react";
 
 import { useDispatch } from "react-redux";
 
-import { PlanFormModal } from "./PlanFormModal";
+import { PlanFormModal } from "./planFormModal";
 import {
   dreamsApi,
   PlanDraftStage,
