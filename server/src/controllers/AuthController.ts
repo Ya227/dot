@@ -7,6 +7,7 @@ import { createAccessToken } from "../utils/jwt";
 
 const BCRYPT_ROUNDS = 12;
 const MAX_PASSWORD_BYTES = 72;
+const MAX_AVATAR_URL_LENGTH = 7 * 1024 * 1024;
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
@@ -76,7 +77,7 @@ export class AuthController {
       const user = await UserModel.create(email, passwordHash, {
         first_name: getOptionalProfileField(body, "first_name", 100),
         last_name: getOptionalProfileField(body, "last_name", 100),
-        avatar_url: getOptionalProfileField(body, "avatar_url", 2048),
+        avatar_url: getOptionalProfileField(body, "avatar_url", MAX_AVATAR_URL_LENGTH),
       });
 
       res.status(201).json({ user: publicUser(user), token: createAccessToken(user) });
