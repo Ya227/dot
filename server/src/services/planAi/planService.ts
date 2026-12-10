@@ -34,6 +34,18 @@ const serializePlanDraft = (draft: PlanDraft) =>
     })),
   });
 
+const normalizePlanDate = (value: Date | string | null): string | null => {
+  if (!value) return null;
+  if (typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value)) return value;
+
+  const date = value instanceof Date ? value : new Date(value);
+  return [
+    date.getFullYear(),
+    String(date.getMonth() + 1).padStart(2, "0"),
+    String(date.getDate()).padStart(2, "0"),
+  ].join("-");
+};
+
 export class PlanAiService {
   constructor(
     private readonly providerFactory: ProviderFactory = getPlanGenerationProvider,
@@ -431,7 +443,7 @@ export class PlanAiService {
           title: task.title,
           description: task.description,
           is_completed: task.is_completed,
-          deadline: task.deadline ? new Date(task.deadline).toISOString().slice(0, 10) : null,
+          deadline: normalizePlanDate(task.deadline),
           task_order: task.task_order,
           updated_at: new Date(task.updated_at).toISOString(),
         })),

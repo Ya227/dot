@@ -219,7 +219,7 @@ export const PlanChat: React.FC<PlanChatProps> = ({
                   ) : message.id === activeDraftMessageId &&
                     activeProposalId === message.proposalId ? (
                     <>
-                      <span>План пока не сохранён. Одобрите его или отправьте правки.</span>
+                      <span>План пока не сохранён. Одобрите его или напишите нужные исправления.</span>
                       <S.ConfirmButton
                         type="button"
                         disabled={isConfirming}
