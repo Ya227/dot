@@ -6,6 +6,7 @@ import * as S from "./aboutDream.styles";
 import { DashboardDream } from "../../features/aboutDream/boardDream";
 import { CreatePlanDream } from "../../features/aboutDream/createPlanDream";
 import { EditPlanDream } from "../../features/aboutDream/editPlanDream";
+import { PlanChat } from "../../features/aboutDream/planChat";
 import { PlanDream } from "../../features/aboutDream/planDream";
 import { Resources } from "../../features/aboutDream/resources";
 import { useGetDreamQuery, useGetDreamsQuery } from "../../services/dreamsApi";
@@ -19,7 +20,7 @@ export const AboutDream: React.FC = () => {
   const [resolvedId, setResolvedId] = useState(id);
   const dreamId = id || resolvedId;
   const { data: dream, isLoading, error } = useGetDreamQuery(dreamId || "", { skip: !dreamId });
-  const [activeTab, setActiveTab] = useState<TabType>("План");
+  const [activeTab, setActiveTab] = useState<TabType>("Чат");
   const [progressPercentage, setProgressPercentage] = useState<number>(0);
   const [createPlanOpen, setCreatePlanOpen] = useState(false);
   const [editPlanOpen, setEditPlanOpen] = useState(false);
@@ -27,6 +28,10 @@ export const AboutDream: React.FC = () => {
   useEffect(() => {
     if (id) setResolvedId(id);
   }, [id]);
+
+  useEffect(() => {
+    setActiveTab("Чат");
+  }, [dreamId]);
 
   useEffect(() => {
     if (!id && dreams.length > 0) {
@@ -118,11 +123,25 @@ export const AboutDream: React.FC = () => {
 
         {activeTab === "Ресурсы" && <Resources dreamTitle={dream?.title || ""} />}
 
-        {activeTab === "Чат" && (
+        {activeTab === "Чат" && !dream && (isLoading || !error) && (
           <S.BlankTab>
-            <S.BlankTabTitle>{activeTab} Section</S.BlankTabTitle>
-            <S.BlankTabText>Страница пока не готова :(())</S.BlankTabText>
+            <S.BlankTabText>Загружаем чат мечты...</S.BlankTabText>
           </S.BlankTab>
+        )}
+        {activeTab === "Чат" && error && (
+          <S.BlankTab role="alert">
+            <S.BlankTabTitle>Не удалось загрузить мечту</S.BlankTabTitle>
+            <S.BlankTabText>Попробуйте обновить страницу.</S.BlankTabText>
+          </S.BlankTab>
+        )}
+        {dreamId && dream && (
+          <PlanChat
+            key={dreamId}
+            dreamId={dreamId}
+            dreamTitle={dream.title}
+            hasSavedPlan={dream.stages.length > 0}
+            visible={activeTab === "Чат"}
+          />
         )}
       </S.DreamContent>
       {createPlanOpen && dreamId && (

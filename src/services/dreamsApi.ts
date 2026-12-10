@@ -72,6 +72,25 @@ export interface PlanDraftStage {
   tasks: PlanDraftTask[];
 }
 
+export interface AiPlanDraftTask {
+  title: string;
+  description: string | null;
+  deadline: string | null;
+}
+
+export interface AiPlanDraftStage {
+  title: string;
+  tasks: AiPlanDraftTask[];
+}
+
+export interface AiPlanProposal {
+  proposalId: string;
+  expiresAt: string;
+  plan: {
+    stages: AiPlanDraftStage[];
+  };
+}
+
 export const getApiErrorMessage = (error: unknown, fallback: string): string => {
   if (typeof error !== "object" || error === null) {
     return fallback;
@@ -189,6 +208,32 @@ export const dreamsApi = createApi({
         { type: "Plan", id },
       ],
     }),
+    generateAiPlan: builder.mutation<AiPlanProposal, string>({
+      query: (dreamId) => ({
+        url: `dreams/${dreamId}/plan/generate`,
+        method: "POST",
+      }),
+    }),
+    reviseAiPlan: builder.mutation<
+      AiPlanProposal,
+      { dreamId: string; instruction: string; proposalId?: string }
+    >({
+      query: ({ dreamId, instruction, proposalId }) => ({
+        url: `dreams/${dreamId}/plan/revise`,
+        method: "POST",
+        body: { instruction, ...(proposalId ? { proposalId } : {}) },
+      }),
+    }),
+    confirmAiPlan: builder.mutation<DreamDetails, { dreamId: string; proposalId: string }>({
+      query: ({ dreamId, proposalId }) => ({
+        url: `dreams/${dreamId}/plan/proposals/${proposalId}/confirm`,
+        method: "POST",
+      }),
+      invalidatesTags: (_result, _error, { dreamId }) => [
+        { type: "Dream", id: dreamId },
+        { type: "Plan", id: dreamId },
+      ],
+    }),
     createStage: builder.mutation<PlanStage, { dreamId: string; title: string; stage_order: number }>({
       query: ({ dreamId, title, stage_order }) => ({
         url: `dreams/${dreamId}/stages`,
@@ -260,6 +305,9 @@ export const {
   useCreateDreamMutation,
   useUpdateDreamMutation,
   useDeleteDreamMutation,
+  useGenerateAiPlanMutation,
+  useReviseAiPlanMutation,
+  useConfirmAiPlanMutation,
   useCreateStageMutation,
   useUpdateStageMutation,
   useDeleteStageMutation,

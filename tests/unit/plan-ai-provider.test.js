@@ -268,6 +268,32 @@ describe("GigaChat plan provider", () => {
     );
   });
 
+  it("normalizes missing or null optional task details", () => {
+    const plan = {
+      stages: [
+        {
+          title: "Этап",
+          tasks: [
+            { title: "Подготовить экипировку", description: null, deadline: null },
+            { title: "Проверить прогноз" },
+          ],
+        },
+      ],
+    };
+
+    assert.deepEqual(parsePlanDraft(plan), {
+      stages: [
+        {
+          title: "Этап",
+          tasks: [
+            { title: "Подготовить экипировку", description: null, deadline: null },
+            { title: "Проверить прогноз", description: null, deadline: null },
+          ],
+        },
+      ],
+    });
+  });
+
   it("rejects extra fields and plans that exceed supported bounds", () => {
     assert.throws(
       () => parsePlanDraft({ ...validPlan, metadata: "unexpected" }),
