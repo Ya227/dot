@@ -23,6 +23,7 @@ export interface PlanTask {
   is_ai_generated: boolean;
   deadline: string | null;
   task_order: number;
+  updated_at: string | null;
 }
 
 export interface PlanStage {
@@ -32,6 +33,7 @@ export interface PlanStage {
   stage_order: number;
   status: string;
   progress: number;
+  updated_at: string | null;
   tasks: PlanTask[];
 }
 
@@ -70,6 +72,11 @@ export interface PlanDraftStage {
   id?: string;
   title: string;
   tasks: PlanDraftTask[];
+}
+
+export interface PlanRowVersion {
+  id: string;
+  updated_at: string | null;
 }
 
 export interface AiPlanDraftTask {
@@ -218,6 +225,23 @@ export const dreamsApi = createApi({
         { type: "Plan", id: dreamId },
       ],
     }),
+    saveManualPlan: builder.mutation<
+      void,
+      { dreamId: string; stages: PlanDraftStage[]; baseline: PlanRowVersion[] }
+    >({
+      query: ({ dreamId, stages, baseline }) => ({
+        url: `dreams/${dreamId}/plan`,
+        method: "PUT",
+        body: { stages, baseline },
+      }),
+      invalidatesTags: (_result, error, { dreamId }) =>
+        error
+          ? []
+          : [
+              { type: "Dream", id: dreamId },
+              { type: "Plan", id: dreamId },
+            ],
+    }),
     createStage: builder.mutation<
       PlanStage,
       { dreamId: string; title: string; stage_order: number }
@@ -343,6 +367,7 @@ export const {
   useGenerateAiPlanMutation,
   useReviseAiPlanMutation,
   useConfirmAiPlanMutation,
+  useSaveManualPlanMutation,
   useCreateStageMutation,
   useUpdateStageMutation,
   useDeleteStageMutation,

@@ -6,6 +6,8 @@ import { authenticate } from "../middleware/auth";
 
 const router = Router();
 
+router.put("/dreams/:dreamId/plan", authenticate, PlanController.save);
+
 // Маршруты для генерации и ревизии плана с использованием AI
 router.post("/dreams/:dreamId/plan/generate", authenticate, PlanAiController.generate);
 router.post("/dreams/:dreamId/plan/revise", authenticate, PlanAiController.revise);
