@@ -138,7 +138,7 @@ export const AboutDream: React.FC = () => {
             <S.BlankTabText>Загружаем чат мечты...</S.BlankTabText>
           </S.BlankTab>
         )}
-        {activeTab === "Чат" && error && (
+        {activeTab === "Чат" && Boolean(error) && (
           <S.BlankTab role="alert">
             <S.BlankTabTitle>Не удалось загрузить мечту</S.BlankTabTitle>
             <S.BlankTabText>Попробуйте обновить страницу.</S.BlankTabText>

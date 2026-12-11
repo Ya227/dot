@@ -1,6 +1,6 @@
-import { createApi, fetchBaseQuery } from "@reduxjs/toolkit/query/react";
+import { createApi } from "@reduxjs/toolkit/query/react";
 
-import { API_BASE_URL } from "./apiBaseUrl";
+import { baseQueryWithReauth } from "./baseQueryWithReauth";
 
 export interface Dream {
   id: string;
@@ -129,25 +129,9 @@ const isDreamArray = (value: unknown): value is Dream[] =>
     );
   });
 
-const getAccessToken = (): string | null => {
-  if (typeof window === "undefined") {
-    return null;
-  }
-  return window.localStorage.getItem("dot.accessToken");
-};
-
 export const dreamsApi = createApi({
   reducerPath: "dreamsApi",
-  baseQuery: fetchBaseQuery({
-    baseUrl: API_BASE_URL,
-    prepareHeaders: (headers) => {
-      const token = getAccessToken();
-      if (token) {
-        headers.set("Authorization", `Bearer ${token}`);
-      }
-      return headers;
-    },
-  }),
+  baseQuery: baseQueryWithReauth,
   tagTypes: ["Dream", "Plan"],
   keepUnusedDataFor: 60,
   endpoints: (builder) => ({

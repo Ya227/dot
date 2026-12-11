@@ -15,6 +15,7 @@ let nextId;
 const users = new Map();
 const dreams = new Map();
 const habits = new Map();
+const authSessions = new Map();
 
 const createId = () => `00000000-0000-4000-8000-${String(nextId++).padStart(12, "0")}`;
 
@@ -82,6 +83,27 @@ pool.query = async (sql, values = []) => {
     if (!user) return { rowCount: 0, rows: [] };
     user.password_hash = password_hash;
     return { rowCount: 1, rows: [{ id }] };
+  }
+  if (query.startsWith("DELETE FROM auth_sessions WHERE expires_at")) {
+    for (const [hash, session] of authSessions) {
+      if (new Date(session.expires_at) <= new Date()) authSessions.delete(hash);
+    }
+    return { rowCount: 0, rows: [] };
+  }
+  if (query.startsWith("INSERT INTO auth_sessions")) {
+    const [user_id, refresh_token_hash, expires_at] = values;
+    authSessions.set(refresh_token_hash, { user_id, expires_at });
+    return { rowCount: 1, rows: [] };
+  }
+  if (query.startsWith("UPDATE auth_sessions")) {
+    const [currentHash, nextHash, expires_at] = values;
+    const session = authSessions.get(currentHash);
+    if (!session || new Date(session.expires_at) <= new Date()) {
+      return { rowCount: 0, rows: [] };
+    }
+    authSessions.delete(currentHash);
+    authSessions.set(nextHash, { user_id: session.user_id, expires_at });
+    return rows([{ user_id: session.user_id }]);
   }
   if (query.startsWith("UPDATE users SET")) {
     const id = values[values.length - 1];
@@ -219,18 +241,20 @@ pool.query = async (sql, values = []) => {
   throw new Error(`Unexpected SQL in API test: ${query}`);
 };
 
-const request = async (path, { method = "GET", token, body } = {}) => {
+const request = async (path, { method = "GET", token, cookie, body } = {}) => {
   const response = await fetch(`${baseUrl}${path}`, {
     method,
     headers: {
       ...(body === undefined ? {} : { "Content-Type": "application/json" }),
       ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      ...(cookie ? { Cookie: cookie } : {}),
     },
     ...(body === undefined ? {} : { body: JSON.stringify(body) }),
   });
   const text = await response.text();
   return {
     status: response.status,
+    setCookie: response.headers.get("set-cookie"),
     body: text
       ? response.headers.get("content-type")?.includes("application/json")
         ? JSON.parse(text)
@@ -266,6 +290,7 @@ describe("Auth and owner-scoped CRUD API", () => {
     users.clear();
     dreams.clear();
     habits.clear();
+    authSessions.clear();
   });
 
   it("allows preflight requests from the deployed frontend origin", async () => {
@@ -348,6 +373,36 @@ describe("Auth and owner-scoped CRUD API", () => {
       body: { email: "alice@example.com", password: "correct-horse-42" },
     });
     assert.equal(duplicate.status, 409);
+  });
+
+  it("renews and rotates the HttpOnly refresh session", async () => {
+    const registered = await request("/api/auth/register", {
+      method: "POST",
+      body: { email: "refresh@example.com", password: "correct-horse-42" },
+    });
+    assert.equal(registered.status, 201);
+    assert.match(registered.setCookie, /HttpOnly/i);
+    assert.match(registered.setCookie, /Path=\/api\/auth/i);
+    const oldCookie = registered.setCookie.split(";")[0];
+
+    const refreshed = await request("/api/auth/refresh", {
+      method: "POST",
+      cookie: oldCookie,
+    });
+    assert.equal(refreshed.status, 200);
+    assert.ok(refreshed.body.token);
+    assert.match(refreshed.setCookie, /HttpOnly/i);
+    assert.notEqual(refreshed.setCookie.split(";")[0], oldCookie);
+
+    const replay = await request("/api/auth/refresh", {
+      method: "POST",
+      cookie: oldCookie,
+    });
+    assert.equal(replay.status, 401);
+
+    const profile = await request("/api/users/me", { token: refreshed.body.token });
+    assert.equal(profile.status, 200);
+    assert.equal(profile.body.email, "refresh@example.com");
   });
 
   it("rejects accounts that still have a legacy plaintext password", async () => {

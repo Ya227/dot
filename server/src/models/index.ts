@@ -1,3 +1,4 @@
+export { AuthSessionModel } from "./AuthSession";
 export { UserModel } from "./User";
 export { HabitModel } from "./Habit";
 export { DreamModel } from "./Dream";
