@@ -1,6 +1,7 @@
 import styled from "@emotion/styled";
 
-export const ResourcesContainer = styled.section`
+export const ResourcesContainer = styled.section<{ $visible: boolean }>`
+  display: ${(props) => (props.$visible ? "block" : "none")};
   width: 100%;
   color: var(--ink);
 `;

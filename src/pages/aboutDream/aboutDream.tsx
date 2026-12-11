@@ -23,6 +23,7 @@ export const AboutDream: React.FC = () => {
   const dreamId = id || resolvedId;
   const { data: dream, isLoading, error } = useGetDreamQuery(dreamId || "", { skip: !dreamId });
   const [activeTab, setActiveTab] = useState<TabType>("Чат");
+  const [resourcesOpenedForDreamId, setResourcesOpenedForDreamId] = useState<string | null>(null);
   const [progressPercentage, setProgressPercentage] = useState<number>(0);
   const [createPlanOpen, setCreatePlanOpen] = useState(false);
   const [editPlanOpen, setEditPlanOpen] = useState(false);
@@ -74,7 +75,12 @@ export const AboutDream: React.FC = () => {
             {(["План", "Доска", "Ресурсы", "Чат"] as const).map((tab) => (
               <S.DreamTabsBtn
                 key={tab}
-                onClick={() => setActiveTab(tab)}
+                onClick={() => {
+                  setActiveTab(tab);
+                  if (tab === "Ресурсы" && dreamId) {
+                    setResourcesOpenedForDreamId(dreamId);
+                  }
+                }}
                 isActive={activeTab === tab}
               >
                 {tab}
@@ -123,7 +129,9 @@ export const AboutDream: React.FC = () => {
           </div>
         )}
 
-        {activeTab === "Ресурсы" && <Resources dreamTitle={dream?.title || ""} />}
+        {dreamId && resourcesOpenedForDreamId === dreamId && (
+          <Resources dreamTitle={dream?.title || ""} visible={activeTab === "Ресурсы"} />
+        )}
 
         {activeTab === "Чат" && !dream && (isLoading || !error) && (
           <S.BlankTab>

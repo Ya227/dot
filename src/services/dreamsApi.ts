@@ -292,6 +292,8 @@ export const dreamsApi = createApi({
         method: "PATCH",
         body: { title, deadline, is_completed },
       }),
+      invalidatesTags: (_result, error, { dreamId }) =>
+        error ? [] : [{ type: "Dream", id: dreamId }, { type: "Plan", id: dreamId }],
     }),
     deleteTask: builder.mutation<void, { id: string; dreamId: string }>({
       query: ({ id }) => ({

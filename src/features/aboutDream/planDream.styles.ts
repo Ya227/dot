@@ -407,6 +407,12 @@ export const EmptyPlan = styled.div`
   color: var(--muted);
 `;
 
+export const TaskError = styled.p`
+  margin: 0 0 0.75rem;
+  color: var(--danger, #b42318);
+  font-size: 0.875rem;
+`;
+
 export const ModalOverlay = styled.div`
   position: fixed;
   inset: 0;

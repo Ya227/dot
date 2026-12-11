@@ -101,6 +101,7 @@ interface EtsyResponse {
 
 interface ResourcesProps {
   dreamTitle: string;
+  visible: boolean;
   ebayAccessToken?: string;
   bestBuyApiKey?: string;
   etsyApiKey?: string;
@@ -143,6 +144,7 @@ const fetchJson = async <T,>(url: string, init?: RequestInit, timeoutMs = 8000):
 
 export const Resources: React.FC<ResourcesProps> = ({
   dreamTitle,
+  visible,
   ebayAccessToken,
   bestBuyApiKey,
   etsyApiKey,
@@ -456,7 +458,7 @@ export const Resources: React.FC<ResourcesProps> = ({
   }, [normalizedTitle, ebayAccessToken, bestBuyApiKey, etsyApiKey]);
 
   return (
-    <S.ResourcesContainer>
+    <S.ResourcesContainer $visible={visible}>
       <S.ResourcesHeader>
         <S.ResourcesTitle>Товары для осуществления вашей мечты</S.ResourcesTitle>
       </S.ResourcesHeader>
