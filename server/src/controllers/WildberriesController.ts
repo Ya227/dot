@@ -106,7 +106,7 @@ export class WildberriesController {
               price: numericPrice > 0 ? numericPrice : undefined,
               currency: "RUB",
               image,
-              url: `https://wildberries.ru{encodeURIComponent(nmId)}/detail.aspx`,
+              url: `https://www.wildberries.ru/catalog/${encodeURIComponent(nmId)}/detail.aspx`,
               source: "Wildberries",
             };
           });
