@@ -16,6 +16,7 @@ interface ChatMessage {
   text: string;
   plan?: AiPlanDraftStage[];
   proposalId?: string;
+  expiresAt?: string;
   confirmed?: boolean;
 }
 
@@ -60,6 +61,50 @@ const isFreeAiDreamLimitReached = (error: unknown) =>
   "code" in error.data &&
   error.data.code === "AI_FREE_DREAM_LIMIT_REACHED";
 
+const isPersistedPlan = (value: unknown): value is AiPlanDraftStage[] =>
+  Array.isArray(value) &&
+  value.every(
+    (stage) =>
+      typeof stage === "object" &&
+      stage !== null &&
+      "title" in stage &&
+      typeof stage.title === "string" &&
+      "tasks" in stage &&
+      Array.isArray(stage.tasks) &&
+      stage.tasks.every(
+        (task) =>
+          typeof task === "object" &&
+          task !== null &&
+          "title" in task &&
+          typeof task.title === "string" &&
+          "description" in task &&
+          (task.description === null || typeof task.description === "string") &&
+          "deadline" in task &&
+          (task.deadline === null || typeof task.deadline === "string"),
+      ),
+  );
+
+const isPersistedChatMessage = (value: unknown): value is ChatMessage => {
+  if (typeof value !== "object" || value === null) return false;
+  const record = value as Record<string, unknown>;
+  const hasProposalFields = "proposalId" in record || "expiresAt" in record;
+  const validProposalFields =
+    !hasProposalFields ||
+    (typeof record.proposalId === "string" &&
+      typeof record.expiresAt === "string" &&
+      Number.isFinite(Date.parse(record.expiresAt)));
+
+  return (
+    typeof record.id === "number" &&
+    Number.isInteger(record.id) &&
+    (record.role === "assistant" || record.role === "user") &&
+    typeof record.text === "string" &&
+    (!("plan" in record) || isPersistedPlan(record.plan)) &&
+    validProposalFields &&
+    (!("confirmed" in record) || typeof record.confirmed === "boolean")
+  );
+};
+
 export const PlanChat: React.FC<PlanChatProps> = ({
   dreamId,
   dreamTitle,
@@ -68,9 +113,12 @@ export const PlanChat: React.FC<PlanChatProps> = ({
   onAiAccessChange,
   visible,
 }) => {
+  const storageKey = `dot.aiChatHistory.${dreamId}`;
   const [messages, setMessages] = useState<ChatMessage[]>([
     { id: 1, role: "assistant", text: getWelcomeMessage(dreamTitle) },
   ]);
+  const [historyLoaded, setHistoryLoaded] = useState(false);
+  const [historyError, setHistoryError] = useState<string | null>(null);
   const [input, setInput] = useState("");
   const [activeProposalId, setActiveProposalId] = useState<string | null>(null);
   const [activeDraftMessageId, setActiveDraftMessageId] = useState<number | null>(null);
@@ -84,12 +132,77 @@ export const PlanChat: React.FC<PlanChatProps> = ({
   const [confirmPlan] = useConfirmAiPlanMutation();
 
   useEffect(() => {
+    try {
+      const savedHistory = window.localStorage.getItem(storageKey);
+      if (savedHistory) {
+        const parsed: unknown = JSON.parse(savedHistory);
+        if (!Array.isArray(parsed) || !parsed.every(isPersistedChatMessage)) {
+          throw new Error("Saved chat history has an invalid format");
+        }
+        if (parsed.length > 0) {
+          setMessages(parsed);
+          nextMessageId.current =
+            parsed.reduce((maximum, message) => Math.max(maximum, message.id), 0) + 1;
+          const pendingDraft = [...parsed]
+            .reverse()
+            .find(
+              (message) =>
+                message.role === "assistant" &&
+                Boolean(message.plan) &&
+                Boolean(message.proposalId) &&
+                !message.confirmed &&
+                typeof message.expiresAt === "string" &&
+                Date.parse(message.expiresAt) > Date.now(),
+            );
+          if (pendingDraft?.proposalId) {
+            setActiveProposalId(pendingDraft.proposalId);
+            setActiveDraftMessageId(pendingDraft.id);
+          }
+        }
+      }
+    } catch (error) {
+      console.error("Не удалось загрузить историю чата:", error);
+      setHistoryError("Не удалось загрузить сохранённую историю чата.");
+    } finally {
+      setHistoryLoaded(true);
+    }
+  }, [storageKey]);
+
+  useEffect(() => {
+    if (!historyLoaded) return;
+
+    try {
+      const persistedMessages: ChatMessage[] = messages.map((message) => {
+        const isActiveDraft =
+          message.id === activeDraftMessageId &&
+          message.proposalId === activeProposalId &&
+          !message.confirmed;
+        return {
+          id: message.id,
+          role: message.role,
+          text: message.text,
+          ...(message.plan ? { plan: message.plan } : {}),
+          ...(message.confirmed !== undefined ? { confirmed: message.confirmed } : {}),
+          ...(isActiveDraft && message.proposalId && message.expiresAt
+            ? { proposalId: message.proposalId, expiresAt: message.expiresAt }
+            : {}),
+        };
+      });
+      window.localStorage.setItem(storageKey, JSON.stringify(persistedMessages));
+      setHistoryError(null);
+    } catch (error) {
+      console.error("Не удалось сохранить историю чата:", error);
+      setHistoryError("Не удалось сохранить историю чата в этом браузере.");
+    }
+  }, [activeDraftMessageId, activeProposalId, historyLoaded, messages, storageKey]);
+
+  useEffect(() => {
     setSavedPlanExists(hasSavedPlan);
   }, [hasSavedPlan]);
 
   useEffect(() => {
     messageEndRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
-  }, [messages, isGenerating]);
+  }, [messages, isGenerating, visible]);
 
   const appendMessage = (message: Omit<ChatMessage, "id">) => {
     const id = nextMessageId.current;
@@ -101,7 +214,7 @@ export const PlanChat: React.FC<PlanChatProps> = ({
   const submitMessage = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const instruction = input.trim();
-    if (!instruction || aiLocked || isGenerating || isConfirming) return;
+    if (!instruction || !historyLoaded || aiLocked || isGenerating || isConfirming) return;
 
     appendMessage({ role: "user", text: instruction });
     setInput("");
@@ -128,6 +241,7 @@ export const PlanChat: React.FC<PlanChatProps> = ({
         text: "Подготовил предварительный вариант. Как вам? Одобрите план или напишите, какие изменения внести.",
         plan: proposal.plan.stages,
         proposalId: proposal.proposalId,
+        expiresAt: proposal.expiresAt,
       });
       setActiveProposalId(proposal.proposalId);
       setActiveDraftMessageId(messageId);
@@ -142,6 +256,7 @@ export const PlanChat: React.FC<PlanChatProps> = ({
           text: "Предварительный план готов, но не удалось применить к нему ваше сообщение. Его можно оставить или отправить правки ещё раз.",
           plan: initialProposal.plan.stages,
           proposalId: initialProposal.proposalId,
+          expiresAt: initialProposal.expiresAt,
         });
         setActiveProposalId(initialProposal.proposalId);
         setActiveDraftMessageId(messageId);
@@ -273,13 +388,13 @@ export const PlanChat: React.FC<PlanChatProps> = ({
               event.currentTarget.form?.requestSubmit();
             }
           }}
-          disabled={aiLocked || isGenerating || isConfirming}
+          disabled={!historyLoaded || aiLocked || isGenerating || isConfirming}
           rows={2}
         />
         <S.SendButton
           type="submit"
           aria-label="Отправить сообщение"
-          disabled={aiLocked || !input.trim() || isGenerating || isConfirming}
+          disabled={!historyLoaded || aiLocked || !input.trim() || isGenerating || isConfirming}
         >
           <svg
             width="20"
@@ -302,6 +417,7 @@ export const PlanChat: React.FC<PlanChatProps> = ({
           ? "Бесплатный ИИ уже используется для другой мечты. Оформите Pro, чтобы продолжить создавать планы с ИИ."
           : "Enter — отправить, Shift + Enter — новая строка. План сохраняется только после одобрения."}
       </S.ChatHint>
+      {historyError && <S.ChatHint role="alert">{historyError}</S.ChatHint>}
     </S.ChatSection>
   );
 };

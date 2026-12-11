@@ -13,6 +13,8 @@ interface ResourceProduct {
   source: string;
 }
 
+const resourceCache = new Map<string, ResourceProduct[]>();
+
 interface DummyJsonProduct {
   id: number;
   title: string;
@@ -153,6 +155,12 @@ export const Resources: React.FC<ResourcesProps> = ({
   const [isLoading, setIsLoading] = useState(false);
 
   const normalizedTitle = dreamTitle.trim();
+  const cacheKey = JSON.stringify([
+    normalizedTitle.toLocaleLowerCase(),
+    Boolean(ebayAccessToken),
+    Boolean(bestBuyApiKey),
+    Boolean(etsyApiKey),
+  ]);
 
   useEffect(() => {
     if (!normalizedTitle) {
@@ -161,18 +169,26 @@ export const Resources: React.FC<ResourcesProps> = ({
       return;
     }
 
+    const cachedProducts = resourceCache.get(cacheKey);
+    if (cachedProducts) {
+      setProducts(cachedProducts);
+      setIsLoading(false);
+      return;
+    }
+
     const controller = new AbortController();
+    let collectedProducts: ResourceProduct[] = [];
     setProducts([]);
     setIsLoading(true);
 
     const loadResources = async () => {
       const appendProducts = (newItems: ResourceProduct[]) => {
         if (controller.signal.aborted || newItems.length === 0) return;
-        setProducts((prev) => {
-          const existingIds = new Set(prev.map((item) => item.id));
-          const uniqueNew = newItems.filter((item) => !existingIds.has(item.id));
-          return uniqueNew.length > 0 ? [...prev, ...uniqueNew] : prev;
-        });
+        const existingIds = new Set(collectedProducts.map((item) => item.id));
+        const uniqueNew = newItems.filter((item) => !existingIds.has(item.id));
+        if (uniqueNew.length === 0) return;
+        collectedProducts = [...collectedProducts, ...uniqueNew];
+        setProducts(collectedProducts);
       };
 
       const recordError = (source: string, error: unknown) => {
@@ -449,13 +465,16 @@ export const Resources: React.FC<ResourcesProps> = ({
       ]);
 
       if (!controller.signal.aborted) {
+        if (collectedProducts.length > 0) {
+          resourceCache.set(cacheKey, collectedProducts);
+        }
         setIsLoading(false);
       }
     };
 
     void loadResources();
     return () => controller.abort();
-  }, [normalizedTitle, ebayAccessToken, bestBuyApiKey, etsyApiKey]);
+  }, [cacheKey, normalizedTitle, ebayAccessToken, bestBuyApiKey, etsyApiKey]);
 
   return (
     <S.ResourcesContainer $visible={visible}>

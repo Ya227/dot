@@ -5,7 +5,9 @@ export const ChatSection = styled.section<{ $visible: boolean }>`
   flex-direction: column;
   width: 100%;
   max-width: 900px;
-  min-height: min(680px, calc(100vh - 300px));
+  height: min(680px, calc(100vh - 240px));
+  min-height: 320px;
+  max-height: calc(100vh - 80px);
   margin: 0 auto;
   overflow: hidden;
   border: 1px solid var(--border);
@@ -54,13 +56,18 @@ export const ChatHeaderInfo = styled.div`
 
 export const ChatBody = styled.div`
   display: flex;
-  min-height: 360px;
+  min-height: 0;
   flex: 1;
   flex-direction: column;
   gap: 1rem;
   overflow-y: auto;
+  overscroll-behavior: contain;
   padding: 1.5rem;
   background: var(--surface);
+
+  & > * {
+    flex-shrink: 0;
+  }
 `;
 
 export const MessageRow = styled.div<{ $user?: boolean }>`
