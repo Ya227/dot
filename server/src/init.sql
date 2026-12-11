@@ -8,9 +8,12 @@ CREATE TABLE IF NOT EXISTS users (
     avatar_url TEXT,
     subscription_status VARCHAR(50) DEFAULT 'free',
     ai_requests_count INT DEFAULT 0,
+    free_ai_dream_id UUID,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
+
+ALTER TABLE users ADD COLUMN IF NOT EXISTS free_ai_dream_id UUID;
 
 -- Таблица мечт
 CREATE TABLE IF NOT EXISTS dreams (

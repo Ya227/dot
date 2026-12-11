@@ -9,6 +9,7 @@ import { EditPlanDream } from "../../features/aboutDream/editPlanDream";
 import { PlanChat } from "../../features/aboutDream/planChat";
 import { PlanDream } from "../../features/aboutDream/planDream";
 import { Resources } from "../../features/aboutDream/Resources";
+import { useGetMeQuery } from "../../services/authApi";
 import { useGetDreamQuery, useGetDreamsQuery } from "../../services/dreamsApi";
 
 type TabType = "План" | "Доска" | "Ресурсы" | "Чат";
@@ -16,6 +17,7 @@ type TabType = "План" | "Доска" | "Ресурсы" | "Чат";
 export const AboutDream: React.FC = () => {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
+  const { data: user, refetch: refetchUser } = useGetMeQuery();
   const { data: dreams = [] } = useGetDreamsQuery(undefined, { skip: Boolean(id) });
   const [resolvedId, setResolvedId] = useState(id);
   const dreamId = id || resolvedId;
@@ -140,6 +142,13 @@ export const AboutDream: React.FC = () => {
             dreamId={dreamId}
             dreamTitle={dream.title}
             hasSavedPlan={dream.stages.length > 0}
+            aiLocked={
+              user?.subscription_status !== "pro" &&
+              Boolean(user?.free_ai_dream_id && user.free_ai_dream_id !== dreamId)
+            }
+            onAiAccessChange={() => {
+              void refetchUser();
+            }}
             visible={activeTab === "Чат"}
           />
         )}

@@ -23,6 +23,8 @@ interface PlanChatProps {
   dreamId: string;
   dreamTitle: string;
   hasSavedPlan: boolean;
+  aiLocked: boolean;
+  onAiAccessChange: () => void;
   visible: boolean;
 }
 
@@ -49,10 +51,21 @@ const isProposalExpired = (error: unknown) =>
   "code" in error.data &&
   error.data.code === "PLAN_PROPOSAL_EXPIRED";
 
+const isFreeAiDreamLimitReached = (error: unknown) =>
+  typeof error === "object" &&
+  error !== null &&
+  "data" in error &&
+  typeof error.data === "object" &&
+  error.data !== null &&
+  "code" in error.data &&
+  error.data.code === "AI_FREE_DREAM_LIMIT_REACHED";
+
 export const PlanChat: React.FC<PlanChatProps> = ({
   dreamId,
   dreamTitle,
   hasSavedPlan,
+  aiLocked,
+  onAiAccessChange,
   visible,
 }) => {
   const [messages, setMessages] = useState<ChatMessage[]>([
@@ -88,7 +101,7 @@ export const PlanChat: React.FC<PlanChatProps> = ({
   const submitMessage = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const instruction = input.trim();
-    if (!instruction || isGenerating || isConfirming) return;
+    if (!instruction || aiLocked || isGenerating || isConfirming) return;
 
     appendMessage({ role: "user", text: instruction });
     setInput("");
@@ -118,7 +131,11 @@ export const PlanChat: React.FC<PlanChatProps> = ({
       });
       setActiveProposalId(proposal.proposalId);
       setActiveDraftMessageId(messageId);
+      onAiAccessChange();
     } catch (error) {
+      if (initialProposal || isFreeAiDreamLimitReached(error)) {
+        onAiAccessChange();
+      }
       if (initialProposal) {
         const messageId = appendMessage({
           role: "assistant",
@@ -256,13 +273,13 @@ export const PlanChat: React.FC<PlanChatProps> = ({
               event.currentTarget.form?.requestSubmit();
             }
           }}
-          disabled={isGenerating || isConfirming}
+          disabled={aiLocked || isGenerating || isConfirming}
           rows={2}
         />
         <S.SendButton
           type="submit"
           aria-label="Отправить сообщение"
-          disabled={!input.trim() || isGenerating || isConfirming}
+          disabled={aiLocked || !input.trim() || isGenerating || isConfirming}
         >
           <svg
             width="20"
@@ -281,7 +298,9 @@ export const PlanChat: React.FC<PlanChatProps> = ({
         </S.SendButton>
       </S.ChatForm>
       <S.ChatHint>
-        Enter — отправить, Shift + Enter — новая строка. План сохраняется только после одобрения.
+        {aiLocked
+          ? "Бесплатный ИИ уже используется для другой мечты. Оформите Pro, чтобы продолжить создавать планы с ИИ."
+          : "Enter — отправить, Shift + Enter — новая строка. План сохраняется только после одобрения."}
       </S.ChatHint>
     </S.ChatSection>
   );

@@ -451,7 +451,7 @@ export const ProfilePage = () => {
                           marginTop: 2,
                         }}
                       >
-                        Текущий план
+                        {me.subscription_status === "pro" ? "Бесплатный тариф" : "Текущий план"}
                       </span>
                     </div>
                     <ul
@@ -466,7 +466,8 @@ export const ProfilePage = () => {
                         gap: 6,
                       }}
                     >
-                      <li>✅ 1 мечта с ИИ</li>
+                      <li>✅ ИИ-чат для одной мечты</li>
+                      <li>✅ Неограниченное число мечт вручную</li>
                       <li>✅ Базовые привычки</li>
                     </ul>
                     <button
@@ -498,7 +499,7 @@ export const ProfilePage = () => {
                       flexDirection: "column",
                       gap: 12,
                       position: "relative",
-                      opacity: 0.7,
+                      opacity: me.subscription_status === "pro" ? 1 : 0.7,
                     }}
                   >
                     <span
@@ -515,7 +516,7 @@ export const ProfilePage = () => {
                         textTransform: "uppercase",
                       }}
                     >
-                      Скоро
+                      {me.subscription_status === "pro" ? "Активен" : "Скоро"}
                     </span>
                     <div>
                       <strong style={{ fontSize: 16 }}>Pro</strong>
@@ -561,7 +562,7 @@ export const ProfilePage = () => {
                         cursor: "not-allowed",
                       }}
                     >
-                      Скоро
+                      {me.subscription_status === "pro" ? "Текущий план" : "Скоро"}
                     </button>
                   </div>
                 </div>

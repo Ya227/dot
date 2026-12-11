@@ -41,13 +41,17 @@ pool.query = async (sql, values = []) => {
       first_name,
       last_name,
       avatar_url,
+      subscription_status: "free",
+      free_ai_dream_id: null,
       created_at: new Date().toISOString(),
     };
     users.set(user.id, user);
     return rows([user]);
   }
   if (
-    query.startsWith("SELECT id, email, first_name, last_name, avatar_url, created_at, updated_at")
+    query.startsWith(
+      "SELECT id, email, first_name, last_name, avatar_url, subscription_status, free_ai_dream_id",
+    )
   ) {
     const user = users.get(values[0]);
     return rows(
@@ -59,6 +63,8 @@ pool.query = async (sql, values = []) => {
               first_name: user.first_name,
               last_name: user.last_name,
               avatar_url: user.avatar_url,
+              subscription_status: user.subscription_status,
+              free_ai_dream_id: user.free_ai_dream_id,
               created_at: user.created_at,
               updated_at: user.updated_at,
             },
@@ -102,6 +108,8 @@ pool.query = async (sql, values = []) => {
         first_name: user.first_name,
         last_name: user.last_name,
         avatar_url: user.avatar_url,
+        subscription_status: user.subscription_status,
+        free_ai_dream_id: user.free_ai_dream_id,
         created_at: user.created_at,
         updated_at: new Date().toISOString(),
       },
@@ -367,7 +375,16 @@ describe("Auth and owner-scoped CRUD API", () => {
     assert.equal(profile.status, 200);
     assert.equal(profile.body.id, account.user.id);
     assert.equal(profile.body.first_name, "Test");
+    assert.equal(profile.body.subscription_status, "free");
+    assert.equal(profile.body.free_ai_dream_id, null);
     assert.equal("password_hash" in profile.body, false);
+
+    const selfGrantedSubscription = await request("/api/users/me", {
+      method: "PATCH",
+      token: account.token,
+      body: { subscription_status: "pro" },
+    });
+    assert.equal(selfGrantedSubscription.status, 400);
 
     const updated = await request("/api/users/me", {
       method: "PATCH",

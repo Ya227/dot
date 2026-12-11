@@ -9,9 +9,18 @@ import pool from "../../models/database";
 
 type ProviderFactory = () => PlanGenerationProvider;
 const PLAN_PROPOSAL_TTL_MINUTES = 30;
+const PRO_SUBSCRIPTION_STATUS = "pro";
+const AI_FREE_DREAM_LIMIT_REACHED = "AI_FREE_DREAM_LIMIT_REACHED";
+const AI_FREE_DREAM_LIMIT_MESSAGE =
+  "Бесплатный доступ к ИИ уже использован для другой мечты. Оформите Pro, чтобы продолжить.";
 
 interface StageRow extends IPlanStage {
   tasks?: IPlanTask[];
+}
+
+interface AiAccessRow {
+  subscription_status: string;
+  free_ai_dream_id: string | null;
 }
 
 interface PlanRevisionProposalRow {
@@ -66,6 +75,7 @@ export class PlanAiService {
     }
 
     const provider = this.providerFactory();
+    await this.assertAiAccess(userId, dreamId);
     const draft = parsePlanDraft(await provider.generatePlan(dream));
     const proposal = await this.createRevisionProposal(
       dreamId,
@@ -81,6 +91,8 @@ export class PlanAiService {
     if (!dream) {
       throw new AppError("Мечта не найдена", 404, "DREAM_NOT_FOUND");
     }
+    const provider = this.providerFactory();
+    await this.assertAiAccess(userId, dreamId);
     let currentStages = dream.stages as ExistingPlanStage[];
     const proposalContext = proposalId
       ? await this.loadRevisionProposalContext(dreamId, userId, proposalId)
@@ -91,7 +103,6 @@ export class PlanAiService {
       throw new AppError("У мечты ещё нет плана", 409, "PLAN_NOT_FOUND");
     }
 
-    const provider = this.providerFactory();
     const draft = parsePlanDraft(
       await provider.revisePlan(dream, currentStages, instruction, proposalContext?.draft),
     );
@@ -133,6 +144,7 @@ export class PlanAiService {
         );
       }
 
+      await this.claimAiAccess(client, userId, dreamId);
       const draft = parsePlanDraft(proposal.draft);
       const consumedResult = await client.query(
         `UPDATE plan_ai_proposals
@@ -171,6 +183,7 @@ export class PlanAiService {
         );
       }
 
+      await this.claimAiAccess(client, userId, dreamId);
       await client.query("DELETE FROM plan_ai_proposals WHERE expires_at <= CURRENT_TIMESTAMP");
       const result = await client.query<{ id: string; expires_at: Date | string }>(
         `INSERT INTO plan_ai_proposals
@@ -268,6 +281,7 @@ export class PlanAiService {
         );
       }
 
+      await this.claimAiAccess(client, userId, dreamId);
       const updated = await client.query<{ id: string; expires_at: Date | string }>(
         `UPDATE plan_ai_proposals
          SET draft = $4::jsonb,
@@ -296,6 +310,53 @@ export class PlanAiService {
     }
     if (expiresAt <= Date.now()) {
       throw new AppError("Срок предложения плана истёк", 410, "PLAN_PROPOSAL_EXPIRED");
+    }
+  }
+
+  private async assertAiAccess(userId: string, dreamId: string) {
+    await this.withTransaction(async (client) => {
+      await this.checkAiAccess(client, userId, dreamId, false);
+    });
+  }
+
+  private async claimAiAccess(client: PoolClient, userId: string, dreamId: string) {
+    await this.checkAiAccess(client, userId, dreamId, true);
+  }
+
+  private async checkAiAccess(
+    client: PoolClient,
+    userId: string,
+    dreamId: string,
+    claimFreeDream: boolean,
+  ) {
+    const result = await client.query<AiAccessRow>(
+      `SELECT subscription_status, free_ai_dream_id
+       FROM users
+       WHERE id = $1
+       FOR UPDATE`,
+      [userId],
+    );
+    const access = result.rows[0];
+    if (!access) {
+      throw new AppError("Пользователь не найден", 404, "USER_NOT_FOUND");
+    }
+    if (access.subscription_status === PRO_SUBSCRIPTION_STATUS) {
+      return;
+    }
+    if (access.free_ai_dream_id && access.free_ai_dream_id !== dreamId) {
+      throw new AppError(
+        AI_FREE_DREAM_LIMIT_MESSAGE,
+        403,
+        AI_FREE_DREAM_LIMIT_REACHED,
+      );
+    }
+    if (claimFreeDream && !access.free_ai_dream_id) {
+      await client.query(
+        `UPDATE users
+         SET free_ai_dream_id = $1, updated_at = CURRENT_TIMESTAMP
+         WHERE id = $2`,
+        [dreamId, userId],
+      );
     }
   }
 

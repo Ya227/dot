@@ -8,6 +8,8 @@ export interface User {
   first_name?: string | null;
   last_name?: string | null;
   avatar_url?: string | null;
+  subscription_status?: string;
+  free_ai_dream_id?: string | null;
   created_at?: string;
 }
 
