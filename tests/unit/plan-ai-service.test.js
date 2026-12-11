@@ -1,8 +1,8 @@
 const assert = require("node:assert/strict");
-const { describe, it } = require("node:test");
+const { describe, it } = require("@jest/globals");
 
-const { DreamModel } = require("../../server/dist/models");
-const { PlanAiService } = require("../../server/dist/services/planAi/planService");
+const { DreamModel } = require("../../server/src/models");
+const { PlanAiService } = require("../../server/src/services/planAi/planService");
 
 const DREAM_ID = "00000000-0000-4000-8000-000000000301";
 const USER_ID = "00000000-0000-4000-8000-000000000302";

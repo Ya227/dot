@@ -1,12 +1,12 @@
 const assert = require("node:assert/strict");
-const { describe, it } = require("node:test");
+const { describe, it } = require("@jest/globals");
 
-const { GigaChatPlanProvider } = require("../../server/dist/services/planAi/gigachatProvider");
-const { parsePlanDraft } = require("../../server/dist/services/planAi/planDraft");
+const { GigaChatPlanProvider } = require("../../server/src/services/planAi/gigachatProvider");
+const { parsePlanDraft } = require("../../server/src/services/planAi/planDraft");
 const {
   PLAN_GENERATION_SYSTEM_PROMPT,
   PLAN_REVISION_SYSTEM_PROMPT,
-} = require("../../server/dist/services/planAi/prompts");
+} = require("../../server/src/services/planAi/prompts");
 
 const validPlan = {
   stages: [
@@ -470,7 +470,7 @@ describe("Plan AI persistence", () => {
       release() {},
     };
     const fakePool = { connect: async () => client };
-    const { PlanAiService } = require("../../server/dist/services/planAi/planService");
+    const { PlanAiService } = require("../../server/src/services/planAi/planService");
     const service = new PlanAiService(() => ({}), fakePool);
 
     await service.persistRevisedPlan(

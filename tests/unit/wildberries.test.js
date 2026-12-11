@@ -1,9 +1,7 @@
 const assert = require("node:assert/strict");
-const { describe, it } = require("node:test");
+const { describe, it } = require("@jest/globals");
 
-const {
-  buildWildberriesSearchUrl,
-} = require("../../server/dist/controllers/WildberriesController");
+const { buildWildberriesSearchUrl } = require("../../server/src/controllers/WildberriesController");
 
 describe("Wildberries search URL", () => {
   it("encodes the search term in the WB catalog search route", () => {

@@ -1,8 +1,8 @@
 const assert = require("node:assert/strict");
-const { describe, it } = require("node:test");
+const { describe, it } = require("@jest/globals");
 
-const pool = require("../../server/dist/models/database").default;
-const { PlanTaskModel } = require("../../server/dist/models/PlanTask");
+const pool = require("../../server/src/models/database").default;
+const { PlanTaskModel } = require("../../server/src/models/PlanTask");
 
 const USER_ID = "00000000-0000-4000-8000-000000000401";
 const DREAM_ID = "00000000-0000-4000-8000-000000000402";
@@ -45,9 +45,7 @@ describe("Plan task completion progress", () => {
           return { rows: [task] };
         }
         if (query.includes("UPDATE plan_stages ps")) {
-          const tasks = [...state.tasks.values()].filter(
-            (task) => task.stage_id === values[0],
-          );
+          const tasks = [...state.tasks.values()].filter((task) => task.stage_id === values[0]);
           const completed = tasks.filter((task) => task.is_completed).length;
           state.stage.progress = Math.round((completed / tasks.length) * 100);
           state.stage.status =
