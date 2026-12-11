@@ -237,7 +237,18 @@ const createDreamSnapshot = (state) => ({
       ...stage,
       tasks: [...state.tasks.values()]
         .filter((task) => task.stage_id === stage.id)
-        .sort((left, right) => left.task_order - right.task_order),
+        .sort((left, right) => left.task_order - right.task_order)
+        .map((task) => ({
+          ...task,
+          deadline:
+            task.deadline instanceof Date
+              ? [
+                  task.deadline.getFullYear(),
+                  String(task.deadline.getMonth() + 1).padStart(2, "0"),
+                  String(task.deadline.getDate()).padStart(2, "0"),
+                ].join("-")
+              : task.deadline,
+        })),
     })),
 });
 
@@ -375,6 +386,25 @@ describe("AI plan revision proposals", () => {
         (error) => error.code === "PLAN_PROPOSAL_ALREADY_USED",
       );
     });
+  });
+
+  it("does not mistake DATE values from PostgreSQL for plan changes across time zones", async () => {
+    const previousTimezone = process.env.TZ;
+    process.env.TZ = "Europe/Moscow";
+    try {
+      const state = createInitialPlan();
+      state.tasks.get("00000000-0000-4000-8000-000000000305").deadline = new Date(2026, 11, 25);
+      const service = createService(state);
+
+      await withDreamModel(state, async () => {
+        const proposal = await service.revise(DREAM_ID, USER_ID, "Пересмотри оставшиеся задачи");
+        assert.deepEqual(proposal.plan, normalizedDraft);
+        assert.equal(state.proposals.has(proposal.proposalId), true);
+      });
+    } finally {
+      if (previousTimezone === undefined) delete process.env.TZ;
+      else process.env.TZ = previousTimezone;
+    }
   });
 
   it("updates a pending initial proposal from the latest instruction without persisting the plan", async () => {

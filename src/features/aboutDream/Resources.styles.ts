@@ -27,16 +27,6 @@ export const ResourcesMessage = styled.p`
   text-align: center;
 `;
 
-export const ResourcesError = styled.p`
-  margin-bottom: 0.75rem;
-  padding: 0.875rem 1rem;
-  border: 1px solid #fecaca;
-  border-radius: 0.75rem;
-  background: #fef2f2;
-  color: #b91c1c;
-  font-size: 0.875rem;
-`;
-
 export const ProductGrid = styled.div`
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));

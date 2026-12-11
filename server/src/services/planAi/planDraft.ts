@@ -57,14 +57,24 @@ const parseTask = (value: unknown): PlanDraftTask => {
   }
 
   const title = typeof value.title === "string" ? value.title.trim() : "";
-  const description = typeof value.description === "string" ? value.description.trim() : undefined;
-  const deadline = typeof value.deadline === "string" ? value.deadline.trim() : undefined;
+  const description =
+    value.description === null || value.description === undefined
+      ? null
+      : typeof value.description === "string"
+        ? value.description.trim()
+        : undefined;
+  const deadline =
+    value.deadline === null || value.deadline === undefined
+      ? null
+      : typeof value.deadline === "string"
+        ? value.deadline.trim()
+        : undefined;
 
   if (
     !title ||
     title.length > 255 ||
     description === undefined ||
-    description.length > 2000 ||
+    (typeof description === "string" && description.length > 2000) ||
     deadline === undefined
   ) {
     throw new AppError("Модель вернула задачу неверного формата", 502, "AI_INVALID_RESPONSE");

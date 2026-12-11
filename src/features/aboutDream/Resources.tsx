@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from "react";
 
-import * as S from "./Resources.styles";
+import * as S from "./resources.styles";
+import { API_BASE_URL } from "../../services/apiBaseUrl";
 
 interface ResourceProduct {
   id: string;
@@ -98,11 +99,6 @@ interface EtsyResponse {
   results?: EtsyListing[];
 }
 
-interface ResourceError {
-  source: string;
-  message: string;
-}
-
 interface ResourcesProps {
   dreamTitle: string;
   ebayAccessToken?: string;
@@ -153,7 +149,6 @@ export const Resources: React.FC<ResourcesProps> = ({
   etsyApiKey,
 }) => {
   const [products, setProducts] = useState<ResourceProduct[]>([]);
-  const [errors, setErrors] = useState<ResourceError[]>([]);
   const [isLoading, setIsLoading] = useState(false);
 
   const normalizedTitle = dreamTitle.trim();
@@ -161,14 +156,12 @@ export const Resources: React.FC<ResourcesProps> = ({
   useEffect(() => {
     if (!normalizedTitle) {
       setProducts([]);
-      setErrors([]);
       setIsLoading(false);
       return;
     }
 
     const controller = new AbortController();
     setProducts([]);
-    setErrors([]);
     setIsLoading(true);
     
     const loadResources = async () => {
@@ -182,19 +175,7 @@ export const Resources: React.FC<ResourcesProps> = ({
       };
 
       const recordError = (source: string, error: unknown) => {
-        if (controller.signal.aborted) return;
-        const isTimeout = error instanceof DOMException && error.name === "AbortError";
-        setErrors((prev) => [
-          ...prev,
-          {
-            source,
-            message: isTimeout
-              ? "Превышено время ожидания ответа"
-              : error instanceof Error
-                ? error.message
-                : "Не удалось выполнить запрос",
-          },
-        ]);
+        console.warn(source, error);
       };
 
       const querySet = new Set([normalizedTitle, ...getKeywords(normalizedTitle)]);
@@ -230,33 +211,36 @@ export const Resources: React.FC<ResourcesProps> = ({
       const requestInit = { signal: controller.signal };
 
       const dummyJsonRequest = async () => {
-        try {
-          const responses = await Promise.all(
-            searchQueries.map((query) => {
+        const responses = await Promise.all(
+          searchQueries.map(async (query) => {
+            try {
               const url = new URL("https://dummyjson.com/products/search");
               url.searchParams.set("q", query);
-              return fetchJson<DummyJsonSearchResponse>(url.toString(), requestInit);
-            }),
-          );
-          const uniqueProducts = new Map<number, DummyJsonProduct>();
-          responses.forEach(({ products: foundProducts }) =>
-            foundProducts.forEach((product) => uniqueProducts.set(product.id, product)),
-          );
+              return await fetchJson<DummyJsonSearchResponse>(url.toString(), requestInit);
+            } catch (error) {
+              if (!controller.signal.aborted) {
+                recordError(`DummyJSON (${query})`, error);
+              }
+              return undefined;
+            }
+          }),
+        );
+        const uniqueProducts = new Map<number, DummyJsonProduct>();
+        responses.forEach((response) =>
+          response?.products.forEach((product) => uniqueProducts.set(product.id, product)),
+        );
 
-          appendProducts(
-              Array.from(uniqueProducts.values()).map((product) => ({
-              id: `dummyjson-${product.id}`,
-              title: product.title,
-              price: product.price,
-              currency: "USD",
-              image: product.thumbnail || product.images?.[0],
-              url: `https://dummyjson.com/products/${product.id}`,
-              source: "DummyJSON",
-            })),
-          );
-        } catch (error) {
-          recordError("DummyJSON", error);
-        }
+        appendProducts(
+          Array.from(uniqueProducts.values()).map((product) => ({
+            id: `dummyjson-${product.id}`,
+            title: product.title,
+            price: product.price,
+            currency: "USD",
+            image: product.thumbnail || product.images?.[0],
+            url: `https://dummyjson.com/products/${product.id}`,
+            source: "DummyJSON",
+          })),
+        );
       };
 
       const fakeStoreRequest = async () => {
@@ -437,6 +421,22 @@ export const Resources: React.FC<ResourcesProps> = ({
         }
       };
 
+      const wildberriesRequest = async () => {
+        try {
+          const url = new URL("wb-search", API_BASE_URL);
+          url.searchParams.set("q", normalizedTitle);
+
+          const data = await fetchJson<{ products: ResourceProduct[] }>(
+            url.toString(),
+            requestInit,
+            25000,
+          );
+          appendProducts(data.products || []);
+        } catch (error) {
+          recordError("Wildberries", error);
+        }
+      };
+
       await Promise.allSettled([
         dummyJsonRequest(),
         fakeStoreRequest(),
@@ -444,6 +444,7 @@ export const Resources: React.FC<ResourcesProps> = ({
         ebayRequest(),
         bestBuyRequest(),
         etsyRequest(),
+        wildberriesRequest(),
       ]);
 
       if (!controller.signal.aborted) {
@@ -463,19 +464,10 @@ export const Resources: React.FC<ResourcesProps> = ({
 
       {isLoading && <S.ResourcesMessage>Ищем подходящие товары...</S.ResourcesMessage>}
 
-      {errors.map((error) => (
-        <S.ResourcesError key={error.source} role="alert">
-          Ошибка ({error.source}): {error.message}.
-        </S.ResourcesError>
-      ))}
-
-      {!isLoading && products.length === 0 && errors.length === 0 && (
-        <S.ResourcesMessage>
-          {normalizedTitle
-            ? "Подходящих товаров не нашлось. Попробуйте поискать сами."
-            : "Чтобы найти товары, укажите название мечты."}
-        </S.ResourcesMessage>
+      {!isLoading && products.length === 0 && (
+          <S.ResourcesMessage>Товары не найдены</S.ResourcesMessage>
       )}
+
 
       {products.length > 0 && (
         <S.ProductGrid>
