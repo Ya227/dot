@@ -370,7 +370,7 @@ export const StageChevron = styled.span<{ $open: boolean }>`
   flex-shrink: 0;
   color: inherit;
   transition: transform 0.2s ease;
-  transform: ${({ $open }) => ($open ? 'rotate(90deg)' : 'rotate(0deg)')};
+  transform: ${({ $open }) => ($open ? "rotate(90deg)" : "rotate(0deg)")};
 
   svg {
     width: 18px;
@@ -382,7 +382,6 @@ export const StageChevron = styled.span<{ $open: boolean }>`
     fill: none;
   }
 `;
-
 
 export const TaskCheckbox = styled.input`
   width: 18px;

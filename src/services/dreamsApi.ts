@@ -234,7 +234,10 @@ export const dreamsApi = createApi({
         { type: "Plan", id: dreamId },
       ],
     }),
-    createStage: builder.mutation<PlanStage, { dreamId: string; title: string; stage_order: number }>({
+    createStage: builder.mutation<
+      PlanStage,
+      { dreamId: string; title: string; stage_order: number }
+    >({
       query: ({ dreamId, title, stage_order }) => ({
         url: `dreams/${dreamId}/stages`,
         method: "POST",

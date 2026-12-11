@@ -219,7 +219,9 @@ export const PlanChat: React.FC<PlanChatProps> = ({
                   ) : message.id === activeDraftMessageId &&
                     activeProposalId === message.proposalId ? (
                     <>
-                      <span>План пока не сохранён. Одобрите его или напишите нужные исправления.</span>
+                      <span>
+                        План пока не сохранён. Одобрите его или напишите нужные исправления.
+                      </span>
                       <S.ConfirmButton
                         type="button"
                         disabled={isConfirming}
@@ -277,7 +279,6 @@ export const PlanChat: React.FC<PlanChatProps> = ({
             <path d="m5 12 7-7 7 7" />
           </svg>
         </S.SendButton>
-
       </S.ChatForm>
       <S.ChatHint>
         Enter — отправить, Shift + Enter — новая строка. План сохраняется только после одобрения.

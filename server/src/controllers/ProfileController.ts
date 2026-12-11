@@ -104,10 +104,7 @@ export class ProfileController {
       if (Object.prototype.hasOwnProperty.call(req.body, "avatar_url")) {
         const value = req.body.avatar_url;
         if (value !== null && (typeof value !== "string" || value.length > MAX_AVATAR_URL_LENGTH)) {
-          throw new AppError(
-            "avatar_url должен быть строкой не длиннее 7 МБ или null",
-            400,
-          );
+          throw new AppError("avatar_url должен быть строкой не длиннее 7 МБ или null", 400);
         }
         data.avatar_url = typeof value === "string" ? value.trim() || null : null;
       }

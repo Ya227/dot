@@ -96,10 +96,7 @@ const DreamPlaceholderIcon: React.FC = () => (
   </svg>
 );
 
-export const HabitsList: React.FC<HabitsListProps> = ({
-  habits = MOCK_HABITS,
-  onToggleDay,
-}) => {
+export const HabitsList: React.FC<HabitsListProps> = ({ habits = MOCK_HABITS, onToggleDay }) => {
   const [localHabits, setLocalHabits] = useState<HabitItem[]>(habits);
 
   const items = onToggleDay ? habits : localHabits;
@@ -127,10 +124,7 @@ export const HabitsList: React.FC<HabitsListProps> = ({
         );
         return {
           ...item,
-          completedCount: Math.max(
-            0,
-            item.completedCount + (nextCompleted ? 1 : -1),
-          ),
+          completedCount: Math.max(0, item.completedCount + (nextCompleted ? 1 : -1)),
           weekDays: updatedDays,
         };
       }),

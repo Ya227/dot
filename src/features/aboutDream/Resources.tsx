@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from "react";
 
-import * as S from "./resources.styles";
+import * as S from "./Resources.styles";
 import { API_BASE_URL } from "../../services/apiBaseUrl";
 
 interface ResourceProduct {
@@ -141,7 +141,6 @@ const fetchJson = async <T,>(url: string, init?: RequestInit, timeoutMs = 8000):
   }
 };
 
-
 export const Resources: React.FC<ResourcesProps> = ({
   dreamTitle,
   ebayAccessToken,
@@ -163,7 +162,7 @@ export const Resources: React.FC<ResourcesProps> = ({
     const controller = new AbortController();
     setProducts([]);
     setIsLoading(true);
-    
+
     const loadResources = async () => {
       const appendProducts = (newItems: ResourceProduct[]) => {
         if (controller.signal.aborted || newItems.length === 0) return;
@@ -255,7 +254,7 @@ export const Resources: React.FC<ResourcesProps> = ({
           });
 
           appendProducts(
-              matchingProducts.map((product) => ({
+            matchingProducts.map((product) => ({
               id: `fakestore-${product.id}`,
               title: product.title,
               price: product.price,
@@ -285,7 +284,7 @@ export const Resources: React.FC<ResourcesProps> = ({
             .slice(0, 10);
 
           appendProducts(
-              matchingProducts.map((product) => ({
+            matchingProducts.map((product) => ({
               id: `makeup-${product.id}`,
               title: product.brand ? `${product.brand} — ${product.name}` : product.name,
               price: product.price ? Number(product.price) : undefined,
@@ -325,7 +324,7 @@ export const Resources: React.FC<ResourcesProps> = ({
           );
 
           appendProducts(
-              Array.from(uniqueItems.values()).map((item) => ({
+            Array.from(uniqueItems.values()).map((item) => ({
               id: `ebay-${item.itemId}`,
               title: item.title,
               price: item.price ? Number(item.price.value) : undefined,
@@ -363,7 +362,7 @@ export const Resources: React.FC<ResourcesProps> = ({
           );
 
           appendProducts(
-              Array.from(uniqueProducts.values()).map((product) => ({
+            Array.from(uniqueProducts.values()).map((product) => ({
               id: `bestbuy-${product.sku}`,
               title: product.name,
               price: product.salePrice ?? product.regularPrice,
@@ -403,7 +402,7 @@ export const Resources: React.FC<ResourcesProps> = ({
           );
 
           appendProducts(
-              Array.from(uniqueListings.values()).map((item) => ({
+            Array.from(uniqueListings.values()).map((item) => ({
               id: `etsy-${item.listing_id}`,
               title: item.title,
               price:
@@ -465,9 +464,8 @@ export const Resources: React.FC<ResourcesProps> = ({
       {isLoading && <S.ResourcesMessage>Ищем подходящие товары...</S.ResourcesMessage>}
 
       {!isLoading && products.length === 0 && (
-          <S.ResourcesMessage>Товары не найдены</S.ResourcesMessage>
+        <S.ResourcesMessage>Товары не найдены</S.ResourcesMessage>
       )}
-
 
       {products.length > 0 && (
         <S.ProductGrid>

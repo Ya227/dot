@@ -40,7 +40,6 @@ export const TitleWrapper = styled.div`
     color: var(--violet);
     margin: 0;
   }
-
 `;
 
 export const WelcomeStar = styled.span`

@@ -88,26 +88,26 @@ export class PlanController {
     }
   }
 
-  static async toggleTask(req: AuthRequest, res: Response) {
-    try {
-      const taskId = req.params.id as string;
-      const { is_completed } = req.body;
+  // static async toggleTask(req: AuthRequest, res: Response) {
+  //   try {
+  //     const taskId = req.params.id as string;
+  //     const { is_completed } = req.body;
 
-      if (typeof is_completed !== "boolean") {
-        res.status(400).json({ message: "is_completed должно быть boolean" });
-        return;
-      }
-      const updated = await PlanTaskModel.toggleComplete(taskId, req.user!.id, is_completed);
-      if (!updated) {
-        res.status(404).json({ message: "Задача не найдена" });
-        return;
-      }
-      res.status(200).json(updated);
-    } catch (error) {
-      console.error(error);
-      res.status(500).json({ message: "Ошибка при обновлении задачи" });
-    }
-  }
+  //     if (typeof is_completed !== "boolean") {
+  //       res.status(400).json({ message: "is_completed должно быть boolean" });
+  //       return;
+  //     }
+  //     const updated = await PlanTaskModel.toggleComplete(taskId, req.user!.id, is_completed);
+  //     if (!updated) {
+  //       res.status(404).json({ message: "Задача не найдена" });
+  //       return;
+  //     }
+  //     res.status(200).json(updated);
+  //   } catch (error) {
+  //     console.error(error);
+  //     res.status(500).json({ message: "Ошибка при обновлении задачи" });
+  //   }
+  // }
 
   static async updateTask(req: AuthRequest, res: Response) {
     try {

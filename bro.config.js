@@ -6,14 +6,14 @@ module.exports = {
       publicPath: `/static/${pkg.name}/${process.env.VERSION || pkg.version}/`,
     },
   },
-  apiPath: 'server',
+  apiPath: "server",
 
   /* use https://admin.bro-js.ru/ to create config, navigations and features */
   navigations: {
     "dot.main": "/dot",
   },
   features: {
-    "dot": {
+    dot: {
       // add your features here in the format [featureName]: { value: string }
     },
   },

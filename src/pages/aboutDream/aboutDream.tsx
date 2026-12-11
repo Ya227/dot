@@ -8,7 +8,7 @@ import { CreatePlanDream } from "../../features/aboutDream/createPlanDream";
 import { EditPlanDream } from "../../features/aboutDream/editPlanDream";
 import { PlanChat } from "../../features/aboutDream/planChat";
 import { PlanDream } from "../../features/aboutDream/planDream";
-import { Resources } from "../../features/aboutDream/resources";
+import { Resources } from "../../features/aboutDream/Resources";
 import { useGetDreamQuery, useGetDreamsQuery } from "../../services/dreamsApi";
 
 type TabType = "План" | "Доска" | "Ресурсы" | "Чат";
@@ -50,10 +50,10 @@ export const AboutDream: React.FC = () => {
         <S.DreamHeaderContainer>
           <S.DreamHeaderInfo>
             <S.DreamHeaderSubtitle>Ваша мечта</S.DreamHeaderSubtitle>
-             <S.DreamHeaderTitle>{dream?.title || "Загрузка мечты..."}</S.DreamHeaderTitle>
-                {dream?.description && (
-                  <S.DreamHeaderDescription>{dream.description}</S.DreamHeaderDescription>
-                )}
+            <S.DreamHeaderTitle>{dream?.title || "Загрузка мечты..."}</S.DreamHeaderTitle>
+            {dream?.description && (
+              <S.DreamHeaderDescription>{dream.description}</S.DreamHeaderDescription>
+            )}
           </S.DreamHeaderInfo>
 
           <S.DreamHeaderProgressBlock>

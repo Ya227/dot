@@ -41,20 +41,12 @@ export const DreamStatusBadge = styled.span<{
   padding: 4px 10px;
   border-radius: 20px;
   background-color: ${(props) =>
-    props.status === "completed"
-      ? "#dcfce7"
-      : props.status === "active"
-        ? "#dbeafe"
-        : "#f3f4f6"};
+    props.status === "completed" ? "#dcfce7" : props.status === "active" ? "#dbeafe" : "#f3f4f6"};
   font-size: 11px;
   font-weight: 600;
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
   color: ${(props) =>
-    props.status === "completed"
-      ? "#15803d"
-      : props.status === "active"
-        ? "#1d4ed8"
-        : "#4b5563"};
+    props.status === "completed" ? "#15803d" : props.status === "active" ? "#1d4ed8" : "#4b5563"};
 `;
 
 export const CardContent = styled.div`

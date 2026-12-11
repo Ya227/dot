@@ -2,7 +2,7 @@ import React, { useState } from "react";
 
 import { useDispatch } from "react-redux";
 
-import { PlanFormModal } from "./planFormModal";
+import { PlanFormModal } from "./PlanFormModal";
 import {
   dreamsApi,
   PlanDraftStage,
@@ -21,7 +21,11 @@ interface EditPlanDreamProps {
   onClose: () => void;
 }
 
-export const EditPlanDream: React.FC<EditPlanDreamProps> = ({ dreamId, stages: initialStages, onClose }) => {
+export const EditPlanDream: React.FC<EditPlanDreamProps> = ({
+  dreamId,
+  stages: initialStages,
+  onClose,
+}) => {
   const dispatch = useDispatch();
   const [createStage] = useCreateStageMutation();
   const [updateStage] = useUpdateStageMutation();
@@ -54,8 +58,12 @@ export const EditPlanDream: React.FC<EditPlanDreamProps> = ({ dreamId, stages: i
         }))
         .filter((stage) => stage.title);
 
-      const originalTaskIds = new Set(initialStages.flatMap((stage) => stage.tasks.map((task) => task.id)));
-      const keptTaskIds = new Set(validStages.flatMap((stage) => stage.tasks.map((task) => task.id).filter(Boolean)));
+      const originalTaskIds = new Set(
+        initialStages.flatMap((stage) => stage.tasks.map((task) => task.id)),
+      );
+      const keptTaskIds = new Set(
+        validStages.flatMap((stage) => stage.tasks.map((task) => task.id).filter(Boolean)),
+      );
 
       for (const taskId of originalTaskIds) {
         if (!keptTaskIds.has(taskId)) await deleteTask({ id: taskId, dreamId }).unwrap();
@@ -73,7 +81,9 @@ export const EditPlanDream: React.FC<EditPlanDreamProps> = ({ dreamId, stages: i
         if (stageId) {
           await updateStage({ id: stageId, dreamId, title: draft.title }).unwrap();
         } else {
-          stageId = (await createStage({ dreamId, title: draft.title, stage_order: stageIndex + 1 }).unwrap()).id;
+          stageId = (
+            await createStage({ dreamId, title: draft.title, stage_order: stageIndex + 1 }).unwrap()
+          ).id;
         }
 
         for (let taskIndex = 0; taskIndex < draft.tasks.length; taskIndex += 1) {

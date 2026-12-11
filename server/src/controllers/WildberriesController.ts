@@ -19,7 +19,6 @@ export const buildWildberriesSearchUrl = (query: string): string => {
   return url.toString();
 };
 
-
 export class WildberriesController {
   static async search(req: Request, res: Response): Promise<void> {
     const query = req.query.q;
@@ -87,7 +86,10 @@ export class WildberriesController {
 
             const brand = card.querySelector(".product-card__brand")?.textContent?.trim() || "";
             const name =
-              card.querySelector(".product-card__name")?.textContent?.replace(/^\/\s*/, "").trim() ||
+              card
+                .querySelector(".product-card__name")
+                ?.textContent?.replace(/^\/\s*/, "")
+                .trim() ||
               linkEl?.getAttribute("aria-label")?.trim() ||
               "Товар Wildberries";
 

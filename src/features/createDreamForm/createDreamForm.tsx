@@ -45,11 +45,7 @@ interface CreateDreamFormProps {
 const getDreamStatus = (status?: string): DreamStatus =>
   status === "active" || status === "completed" ? status : "not_started";
 
-export const CreateDreamForm: React.FC<CreateDreamFormProps> = ({
-  dream,
-  onSubmit,
-  onCancel,
-}) => {
+export const CreateDreamForm: React.FC<CreateDreamFormProps> = ({ dream, onSubmit, onCancel }) => {
   const [formData, setFormData] = useState<DreamFormData>(() => ({
     title: dream?.title ?? "",
     description: dream?.description ?? "",
@@ -58,9 +54,7 @@ export const CreateDreamForm: React.FC<CreateDreamFormProps> = ({
     dream_status: getDreamStatus(dream?.dream_status),
   }));
 
-  const [imagePreviewUrl, setImagePreviewUrl] = useState<string | null>(
-    dream?.image_url ?? null,
-  );
+  const [imagePreviewUrl, setImagePreviewUrl] = useState<string | null>(dream?.image_url ?? null);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [submitError, setSubmitError] = useState("");
   const [isSubmitted, setIsSubmitted] = useState(false);
@@ -147,7 +141,7 @@ export const CreateDreamForm: React.FC<CreateDreamFormProps> = ({
     try {
       const imageUrl = formData.image
         ? await readFileAsDataUrl(formData.image)
-        : dream?.image_url ?? null;
+        : (dream?.image_url ?? null);
       const dreamFields = {
         title: formData.title,
         description: formData.description,

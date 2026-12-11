@@ -9,7 +9,5 @@ export const store = configureStore({
     [authApi.reducerPath]: authApi.reducer,
   },
   middleware: (getDefaultMiddleware) =>
-    getDefaultMiddleware()
-      .concat(dreamsApi.middleware)
-      .concat(authApi.middleware),
+    getDefaultMiddleware().concat(dreamsApi.middleware).concat(authApi.middleware),
 });

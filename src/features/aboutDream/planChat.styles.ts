@@ -272,7 +272,7 @@ export const ChatHint = styled.p`
 
 export const MobileHide = styled.span`
   color: var(--success);
-  
+
   @media (max-width: 600px) {
     display: none;
   }
