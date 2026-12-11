@@ -211,33 +211,36 @@ export const Resources: React.FC<ResourcesProps> = ({
       const requestInit = { signal: controller.signal };
 
       const dummyJsonRequest = async () => {
-        try {
-          const responses = await Promise.all(
-            searchQueries.map((query) => {
+        const responses = await Promise.all(
+          searchQueries.map(async (query) => {
+            try {
               const url = new URL("https://dummyjson.com/products/search");
               url.searchParams.set("q", query);
-              return fetchJson<DummyJsonSearchResponse>(url.toString(), requestInit);
-            }),
-          );
-          const uniqueProducts = new Map<number, DummyJsonProduct>();
-          responses.forEach(({ products: foundProducts }) =>
-            foundProducts.forEach((product) => uniqueProducts.set(product.id, product)),
-          );
+              return await fetchJson<DummyJsonSearchResponse>(url.toString(), requestInit);
+            } catch (error) {
+              if (!controller.signal.aborted) {
+                recordError(`DummyJSON (${query})`, error);
+              }
+              return undefined;
+            }
+          }),
+        );
+        const uniqueProducts = new Map<number, DummyJsonProduct>();
+        responses.forEach((response) =>
+          response?.products.forEach((product) => uniqueProducts.set(product.id, product)),
+        );
 
-          appendProducts(
-              Array.from(uniqueProducts.values()).map((product) => ({
-              id: `dummyjson-${product.id}`,
-              title: product.title,
-              price: product.price,
-              currency: "USD",
-              image: product.thumbnail || product.images?.[0],
-              url: `https://dummyjson.com/products/${product.id}`,
-              source: "DummyJSON",
-            })),
-          );
-        } catch (error) {
-          recordError("DummyJSON", error);
-        }
+        appendProducts(
+          Array.from(uniqueProducts.values()).map((product) => ({
+            id: `dummyjson-${product.id}`,
+            title: product.title,
+            price: product.price,
+            currency: "USD",
+            image: product.thumbnail || product.images?.[0],
+            url: `https://dummyjson.com/products/${product.id}`,
+            source: "DummyJSON",
+          })),
+        );
       };
 
       const fakeStoreRequest = async () => {
