@@ -18,6 +18,9 @@ export const TextContent = styled.div`
   display: flex;
   flex-direction: column;
   gap: 8px;
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
 `;
 
 export const Subtitle = styled.span`
@@ -35,7 +38,7 @@ export const TitleWrapper = styled.div`
   gap: 12px;
 
   h1 {
-    font-size: 38px;
+    font-size: clamp(26px, 5vw, 38px);
     font-weight: 800;
     color: var(--violet);
     margin: 0;

@@ -9,6 +9,10 @@ export const NavbarContainer = styled.header`
   z-index: 50;
   backdrop-filter: blur(16px);
   width: 100%;
+
+  @media (max-width: 600px) {
+    height: 60px;
+  }
 `;
 
 export const NavInner = styled.div`
@@ -17,7 +21,8 @@ export const NavInner = styled.div`
   height: 100%;
   justify-content: space-between;
   margin: 0 auto;
-  width: min(1200px, calc(100% - 48px));
+  width: min(1200px, calc(100% - 2 * var(--page-gutter)));
+  gap: 8px;
 `;
 
 export const LogoLink = styled.a`
@@ -41,6 +46,10 @@ export const NavActions = styled.nav`
   align-items: center;
   display: flex;
   gap: 16px;
+
+  @media (max-width: 600px) {
+    gap: 4px;
+  }
 `;
 
 export const NavLink = styled.a<{ isActive?: boolean }>`
@@ -52,6 +61,11 @@ export const NavLink = styled.a<{ isActive?: boolean }>`
   border-radius: 8px;
   transition: all 0.2s;
   cursor: pointer;
+
+  @media (max-width: 600px) {
+    padding: 10px 6px;
+    font-size: 13px;
+  }
 
   &:hover {
     color: #7c3aed;
@@ -74,6 +88,11 @@ export const AuthButton = styled.button<{ variant?: "primary" | "secondary" }>`
   cursor: pointer;
   border: none;
   transition: all 0.2s;
+
+  @media (max-width: 600px) {
+    padding: 10px 8px;
+    font-size: 13px;
+  }
 
   ${(props) =>
     props.variant === "primary"

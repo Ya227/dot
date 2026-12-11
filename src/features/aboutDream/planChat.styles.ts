@@ -5,15 +5,17 @@ export const ChatSection = styled.section<{ $visible: boolean }>`
   flex-direction: column;
   width: 100%;
   max-width: 900px;
-  height: min(680px, calc(100vh - 240px));
-  min-height: 320px;
-  max-height: calc(100vh - 80px);
+  height: clamp(320px, calc(100dvh - 240px), 680px);
   margin: 0 auto;
   overflow: hidden;
   border: 1px solid var(--border);
   border-radius: 1.25rem;
   background: var(--page);
   box-shadow: var(--shadow);
+
+  @media (max-width: 600px) {
+    border-radius: 1rem;
+  }
 `;
 
 export const ChatHeader = styled.header`
@@ -62,7 +64,7 @@ export const ChatBody = styled.div`
   gap: 1rem;
   overflow-y: auto;
   overscroll-behavior: contain;
-  padding: 1.5rem;
+  padding: clamp(12px, 3vw, 24px);
   background: var(--surface);
 
   & > * {
@@ -218,6 +220,7 @@ export const ChatForm = styled.form`
 
 export const ChatInput = styled.textarea`
   width: 100%;
+  min-width: 0;
   min-height: 48px;
   max-height: 160px;
   resize: vertical;

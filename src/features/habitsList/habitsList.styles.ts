@@ -15,16 +15,21 @@ export const CardContainer = styled.section`
 `;
 
 export const TableGrid = styled.div`
-  min-width: 680px;
+  --day-columns: minmax(0, 1fr) repeat(7, clamp(34px, 5vw, 48px));
+  --day-gap: clamp(4px, 1vw, 12px);
 `;
 
 export const HeaderRow = styled.div`
   display: grid;
-  grid-template-columns: minmax(240px, 1fr) repeat(7, 48px);
+  grid-template-columns: var(--day-columns);
   align-items: center;
-  gap: 12px;
+  gap: var(--day-gap);
   padding-bottom: 16px;
   border-bottom: 1px solid var(--border);
+
+  @media (max-width: 600px) {
+    display: block;
+  }
 `;
 
 export const HeaderLabel = styled.span`
@@ -39,15 +44,24 @@ export const DayHeader = styled.span`
   font-size: 0.85rem;
   font-weight: 500;
   text-align: center;
+
+  @media (max-width: 600px) {
+    display: none;
+  }
 `;
 
 export const HabitRow = styled.div`
   display: grid;
-  grid-template-columns: minmax(240px, 1fr) repeat(7, 48px);
+  grid-template-columns: var(--day-columns);
   align-items: center;
-  gap: 12px;
+  gap: var(--day-gap);
   padding: 18px 0;
   border-bottom: 1px solid var(--border);
+
+  @media (max-width: 600px) {
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    row-gap: 12px;
+  }
 
   &:last-child {
     border-bottom: none;
@@ -60,6 +74,10 @@ export const HabitInfo = styled.div`
   align-items: center;
   gap: 14px;
   min-width: 0;
+
+  @media (max-width: 600px) {
+    grid-column: 1 / -1;
+  }
 `;
 
 export const DreamThumbBox = styled.div<{ hasImage?: boolean }>`
@@ -104,6 +122,7 @@ export const HabitTitle = styled.h3`
   font-size: 1rem;
   font-weight: 600;
   line-height: 1.35;
+  overflow-wrap: anywhere;
 `;
 
 export const DreamTag = styled.span`
@@ -136,8 +155,8 @@ export const DayCell = styled.div`
 `;
 
 export const DayToggleButton = styled.button<{ completed: boolean }>`
-  width: 34px;
-  height: 34px;
+  width: min(100%, 36px);
+  height: 36px;
   border-radius: 50%;
   border: none;
   padding: 0;

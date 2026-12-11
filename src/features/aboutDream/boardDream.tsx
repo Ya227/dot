@@ -186,7 +186,7 @@ export const DashboardDream: React.FC<DashboardDreamProps> = ({ dreamId }) => {
     e.target.value = "";
   };
 
-  const handleMouseDown = (id: string, e: React.MouseEvent) => {
+  const handlePointerDown = (id: string, e: React.PointerEvent<HTMLElement>) => {
     if (e.button !== 0) return;
     const target = e.target as HTMLElement;
     if (target.closest("input, textarea, select, button, a, .settings-menu, .resize-handle"))
@@ -196,6 +196,7 @@ export const DashboardDream: React.FC<DashboardDreamProps> = ({ dreamId }) => {
     const boardRect = boardRef.current?.getBoundingClientRect();
     if (!item || !boardRect) return;
 
+    e.currentTarget.setPointerCapture(e.pointerId);
     setDraggingId(id);
     setDragOffset({
       x: e.clientX - boardRect.left - item.x,
@@ -203,11 +204,13 @@ export const DashboardDream: React.FC<DashboardDreamProps> = ({ dreamId }) => {
     });
   };
 
-  const handleResizeStart = (id: string, e: React.MouseEvent) => {
+  const handleResizeStart = (id: string, e: React.PointerEvent<HTMLElement>) => {
+    if (e.button !== 0) return;
     e.stopPropagation();
     e.preventDefault();
     const item = items.find((entry) => entry.id === id);
     if (!item) return;
+    e.currentTarget.setPointerCapture(e.pointerId);
     setResizingId(id);
     setResizeStart({
       x: e.clientX,
@@ -217,8 +220,8 @@ export const DashboardDream: React.FC<DashboardDreamProps> = ({ dreamId }) => {
     });
   };
 
-  const handleMouseMove = useCallback(
-    (e: React.MouseEvent) => {
+  const handlePointerMove = useCallback(
+    (e: React.PointerEvent) => {
       if (resizingId && boardRef.current) {
         const dx = e.clientX - resizeStart.x;
         const dy = e.clientY - resizeStart.y;
@@ -245,7 +248,7 @@ export const DashboardDream: React.FC<DashboardDreamProps> = ({ dreamId }) => {
     [draggingId, dragOffset, resizingId, resizeStart, items],
   );
 
-  const handleMouseUp = () => {
+  const handlePointerEnd = () => {
     setDraggingId(null);
     setResizingId(null);
   };
@@ -286,7 +289,7 @@ export const DashboardDream: React.FC<DashboardDreamProps> = ({ dreamId }) => {
       </S.PageHeader>
 
       <S.MainContent>
-        <S.BoardFrame>
+        <S.BoardFrame tabIndex={0} role="region" aria-label="Полотно доски мечты">
           <S.BoardTopline>
             <div>
               <S.BoardHint>Создавайте и меняйте карточки по своему желанию</S.BoardHint>
@@ -295,9 +298,10 @@ export const DashboardDream: React.FC<DashboardDreamProps> = ({ dreamId }) => {
 
           <S.BoardArea
             ref={boardRef}
-            onMouseMove={handleMouseMove}
-            onMouseUp={handleMouseUp}
-            onMouseLeave={handleMouseUp}
+            onPointerMove={handlePointerMove}
+            onPointerUp={handlePointerEnd}
+            onPointerCancel={handlePointerEnd}
+            onLostPointerCapture={handlePointerEnd}
             onClick={() => setActiveSettingsId(null)}
           >
             {items.map((item) => {
@@ -338,7 +342,7 @@ export const DashboardDream: React.FC<DashboardDreamProps> = ({ dreamId }) => {
                         ? "drop-shadow(0 4px 10px rgba(35, 39, 65, 0.15))"
                         : undefined,
                   }}
-                  onMouseDown={(e) => handleMouseDown(item.id, e)}
+                  onPointerDown={(e) => handlePointerDown(item.id, e)}
                   cardType={item.type}
                   bgColor="transparent"
                   shape="rectangle"
@@ -368,7 +372,7 @@ export const DashboardDream: React.FC<DashboardDreamProps> = ({ dreamId }) => {
 
                   <S.ResizeHandle
                     className="resize-handle"
-                    onMouseDown={(e) => handleResizeStart(item.id, e)}
+                    onPointerDown={(e) => handleResizeStart(item.id, e)}
                     title="Изменить размер"
                   />
 
