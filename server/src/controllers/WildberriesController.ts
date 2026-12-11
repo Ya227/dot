@@ -35,17 +35,22 @@ export class WildberriesController {
 
     let browser: Awaited<ReturnType<typeof chromium.launch>> | undefined;
     try {
-      // Используем headless: false для прохождения антибота WB на локальной машине
       try {
         browser = await chromium.launch({
           channel: "chrome",
           headless: false,
-          args: ["--disable-blink-features=AutomationControlled"],
+          args: [
+            "--disable-blink-features=AutomationControlled",
+            "--window-position=-32000,-32000",
+          ],
         });
       } catch {
         browser = await chromium.launch({
           headless: false,
-          args: ["--disable-blink-features=AutomationControlled"],
+          args: [
+            "--disable-blink-features=AutomationControlled",
+            "--window-position=-32000,-32000",
+          ],
         });
       }
 
