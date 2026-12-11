@@ -370,7 +370,7 @@ export const StageChevron = styled.span<{ $open: boolean }>`
   flex-shrink: 0;
   color: inherit;
   transition: transform 0.2s ease;
-  transform: ${({ $open }) => ($open ? 'rotate(90deg)' : 'rotate(0deg)')};
+  transform: ${({ $open }) => ($open ? "rotate(90deg)" : "rotate(0deg)")};
 
   svg {
     width: 18px;
@@ -382,7 +382,6 @@ export const StageChevron = styled.span<{ $open: boolean }>`
     fill: none;
   }
 `;
-
 
 export const TaskCheckbox = styled.input`
   width: 18px;
@@ -406,6 +405,12 @@ export const EmptyPlan = styled.div`
   padding: 3.5rem 1.5rem;
   text-align: center;
   color: var(--muted);
+`;
+
+export const TaskError = styled.p`
+  margin: 0 0 0.75rem;
+  color: var(--danger, #b42318);
+  font-size: 0.875rem;
 `;
 
 export const ModalOverlay = styled.div`

@@ -7,6 +7,7 @@ const { PlanAiService } = require("../../server/dist/services/planAi/planService
 const DREAM_ID = "00000000-0000-4000-8000-000000000301";
 const USER_ID = "00000000-0000-4000-8000-000000000302";
 const STAGE_ID = "00000000-0000-4000-8000-000000000303";
+const SECOND_DREAM_ID = "00000000-0000-4000-8000-000000000306";
 
 const validDraft = {
   stages: [
@@ -66,6 +67,8 @@ const createInitialPlan = () => {
     queries: [],
     nextId: 306,
     progress: 50,
+    subscriptionStatus: "free",
+    freeAiDreamId: null,
   };
 };
 
@@ -78,8 +81,25 @@ const createFakeDatabase = (state) => {
       if (["BEGIN", "COMMIT", "ROLLBACK"].includes(query)) {
         return { rows: [], rowCount: 0 };
       }
+      if (query.startsWith("SELECT subscription_status, free_ai_dream_id")) {
+        return {
+          rows:
+            values[0] === USER_ID
+              ? [
+                  {
+                    subscription_status: state.subscriptionStatus,
+                    free_ai_dream_id: state.freeAiDreamId,
+                  },
+                ]
+              : [],
+        };
+      }
+      if (query.startsWith("UPDATE users SET free_ai_dream_id")) {
+        state.freeAiDreamId = values[0];
+        return { rows: [{ id: values[1] }], rowCount: 1 };
+      }
       if (query.startsWith("SELECT id FROM dreams")) {
-        return { rows: values[1] === USER_ID ? [{ id: DREAM_ID }] : [] };
+        return { rows: values[1] === USER_ID ? [{ id: values[0] }] : [] };
       }
       if (query.startsWith("SELECT * FROM plan_stages")) {
         return {
@@ -224,14 +244,14 @@ const createFakeDatabase = (state) => {
   return { connect: async () => client };
 };
 
-const createDreamSnapshot = (state) => ({
-  id: DREAM_ID,
+const createDreamSnapshot = (state, dreamId = DREAM_ID) => ({
+  id: dreamId,
   user_id: USER_ID,
   title: "Учиться готовить",
   description: "Освоить базовые навыки",
   target_date: null,
   stages: [...state.stages.values()]
-    .filter((stage) => stage.dream_id === DREAM_ID)
+    .filter((stage) => stage.dream_id === dreamId)
     .sort((left, right) => left.stage_order - right.stage_order)
     .map((stage) => ({
       ...stage,
@@ -255,7 +275,9 @@ const createDreamSnapshot = (state) => ({
 const withDreamModel = async (state, callback) => {
   const originalFind = DreamModel.findByIdWithPlanForUser;
   DreamModel.findByIdWithPlanForUser = async (dreamId, userId) =>
-    dreamId === DREAM_ID && userId === USER_ID ? createDreamSnapshot(state) : undefined;
+    [DREAM_ID, SECOND_DREAM_ID].includes(dreamId) && userId === USER_ID
+      ? createDreamSnapshot(state, dreamId)
+      : undefined;
   try {
     await callback();
   } finally {
@@ -294,6 +316,7 @@ describe("AI plan revision proposals", () => {
 
       assert.deepEqual(proposal.plan, normalizedDraft);
       assert.equal(state.proposals.has(proposal.proposalId), true);
+      assert.equal(state.freeAiDreamId, DREAM_ID);
       assert.equal(state.stages.size, 0);
       assert.equal(state.tasks.size, 0);
       assert.equal(
@@ -332,10 +355,54 @@ describe("AI plan revision proposals", () => {
         (error) => error.code === "AI_INVALID_RESPONSE",
       );
     });
-
-    assert.equal(state.queries.length, 0);
+    assert.equal(state.proposals.size, 0);
+    assert.equal(state.freeAiDreamId, null);
     assert.equal(state.stages.size, 0);
     assert.equal(state.tasks.size, 0);
+  });
+
+  it("allows unlimited AI chat on the free dream and blocks AI on other dreams", async () => {
+    const state = createInitialPlan();
+    state.stages.clear();
+    state.tasks.clear();
+    const service = createService(state);
+
+    await withDreamModel(state, async () => {
+      const proposal = await service.generate(DREAM_ID, USER_ID);
+      const revisedProposal = await service.revise(
+        DREAM_ID,
+        USER_ID,
+        "Уточни этот же план",
+        proposal.proposalId,
+      );
+
+      assert.equal(revisedProposal.proposalId, proposal.proposalId);
+      assert.equal(state.freeAiDreamId, DREAM_ID);
+      await assert.rejects(
+        service.generate(SECOND_DREAM_ID, USER_ID),
+        (error) => error.code === "AI_FREE_DREAM_LIMIT_REACHED",
+      );
+      await assert.rejects(
+        service.revise(SECOND_DREAM_ID, USER_ID, "Составь другой план"),
+        (error) => error.code === "AI_FREE_DREAM_LIMIT_REACHED",
+      );
+    });
+  });
+
+  it("does not limit AI plans for Pro subscribers", async () => {
+    const state = createInitialPlan();
+    state.stages.clear();
+    state.tasks.clear();
+    state.subscriptionStatus = "pro";
+    const service = createService(state);
+
+    await withDreamModel(state, async () => {
+      await service.generate(DREAM_ID, USER_ID);
+      await service.generate(SECOND_DREAM_ID, USER_ID);
+    });
+
+    assert.equal(state.proposals.size, 2);
+    assert.equal(state.freeAiDreamId, null);
   });
 
   it("revises a saved plan as a proposal and applies it only once after confirmation", async () => {
@@ -493,6 +560,6 @@ describe("AI plan revision proposals", () => {
     });
 
     assert.equal(state.proposals.size, 0);
-    assert.equal(state.queries.length, 0);
+    assert.equal(state.freeAiDreamId, null);
   });
 });

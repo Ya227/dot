@@ -5,7 +5,6 @@ import { useNavigate } from "react-router-dom";
 import * as S from "./dreamCard.styles";
 import { DreamStatus } from "../../services/dreamsApi";
 
-
 export interface DreamCardProps {
   dreamId: string;
   imageSrc: string;

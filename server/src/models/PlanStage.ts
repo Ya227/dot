@@ -51,14 +51,14 @@ export class PlanStageModel {
     return result.rows[0];
   }
 
-  static async updateProgress(id: string, progress: number, status: string): Promise<void> {
-    const query = `
-      UPDATE plan_stages 
-      SET progress = $1, status = $2, updated_at = CURRENT_TIMESTAMP 
-      WHERE id = $3;
-    `;
-    await pool.query(query, [progress, status, id]);
-  }
+  // static async updateProgress(id: string, progress: number, status: string): Promise<void> {
+  //   const query = `
+  //     UPDATE plan_stages
+  //     SET progress = $1, status = $2, updated_at = CURRENT_TIMESTAMP
+  //     WHERE id = $3;
+  //   `;
+  //   await pool.query(query, [progress, status, id]);
+  // }
 
   static async updateById(
     id: string,

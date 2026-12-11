@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from "react";
 
-import * as S from "./resources.styles";
+import * as S from "./Resources.styles";
 import { API_BASE_URL } from "../../services/apiBaseUrl";
 
 interface ResourceProduct {
@@ -12,6 +12,8 @@ interface ResourceProduct {
   url: string;
   source: string;
 }
+
+const resourceCache = new Map<string, ResourceProduct[]>();
 
 interface DummyJsonProduct {
   id: number;
@@ -101,6 +103,7 @@ interface EtsyResponse {
 
 interface ResourcesProps {
   dreamTitle: string;
+  visible: boolean;
   ebayAccessToken?: string;
   bestBuyApiKey?: string;
   etsyApiKey?: string;
@@ -141,9 +144,9 @@ const fetchJson = async <T,>(url: string, init?: RequestInit, timeoutMs = 8000):
   }
 };
 
-
 export const Resources: React.FC<ResourcesProps> = ({
   dreamTitle,
+  visible,
   ebayAccessToken,
   bestBuyApiKey,
   etsyApiKey,
@@ -152,6 +155,12 @@ export const Resources: React.FC<ResourcesProps> = ({
   const [isLoading, setIsLoading] = useState(false);
 
   const normalizedTitle = dreamTitle.trim();
+  const cacheKey = JSON.stringify([
+    normalizedTitle.toLocaleLowerCase(),
+    Boolean(ebayAccessToken),
+    Boolean(bestBuyApiKey),
+    Boolean(etsyApiKey),
+  ]);
 
   useEffect(() => {
     if (!normalizedTitle) {
@@ -160,18 +169,26 @@ export const Resources: React.FC<ResourcesProps> = ({
       return;
     }
 
+    const cachedProducts = resourceCache.get(cacheKey);
+    if (cachedProducts) {
+      setProducts(cachedProducts);
+      setIsLoading(false);
+      return;
+    }
+
     const controller = new AbortController();
+    let collectedProducts: ResourceProduct[] = [];
     setProducts([]);
     setIsLoading(true);
-    
+
     const loadResources = async () => {
       const appendProducts = (newItems: ResourceProduct[]) => {
         if (controller.signal.aborted || newItems.length === 0) return;
-        setProducts((prev) => {
-          const existingIds = new Set(prev.map((item) => item.id));
-          const uniqueNew = newItems.filter((item) => !existingIds.has(item.id));
-          return uniqueNew.length > 0 ? [...prev, ...uniqueNew] : prev;
-        });
+        const existingIds = new Set(collectedProducts.map((item) => item.id));
+        const uniqueNew = newItems.filter((item) => !existingIds.has(item.id));
+        if (uniqueNew.length === 0) return;
+        collectedProducts = [...collectedProducts, ...uniqueNew];
+        setProducts(collectedProducts);
       };
 
       const recordError = (source: string, error: unknown) => {
@@ -255,7 +272,7 @@ export const Resources: React.FC<ResourcesProps> = ({
           });
 
           appendProducts(
-              matchingProducts.map((product) => ({
+            matchingProducts.map((product) => ({
               id: `fakestore-${product.id}`,
               title: product.title,
               price: product.price,
@@ -285,7 +302,7 @@ export const Resources: React.FC<ResourcesProps> = ({
             .slice(0, 10);
 
           appendProducts(
-              matchingProducts.map((product) => ({
+            matchingProducts.map((product) => ({
               id: `makeup-${product.id}`,
               title: product.brand ? `${product.brand} — ${product.name}` : product.name,
               price: product.price ? Number(product.price) : undefined,
@@ -325,7 +342,7 @@ export const Resources: React.FC<ResourcesProps> = ({
           );
 
           appendProducts(
-              Array.from(uniqueItems.values()).map((item) => ({
+            Array.from(uniqueItems.values()).map((item) => ({
               id: `ebay-${item.itemId}`,
               title: item.title,
               price: item.price ? Number(item.price.value) : undefined,
@@ -363,7 +380,7 @@ export const Resources: React.FC<ResourcesProps> = ({
           );
 
           appendProducts(
-              Array.from(uniqueProducts.values()).map((product) => ({
+            Array.from(uniqueProducts.values()).map((product) => ({
               id: `bestbuy-${product.sku}`,
               title: product.name,
               price: product.salePrice ?? product.regularPrice,
@@ -403,7 +420,7 @@ export const Resources: React.FC<ResourcesProps> = ({
           );
 
           appendProducts(
-              Array.from(uniqueListings.values()).map((item) => ({
+            Array.from(uniqueListings.values()).map((item) => ({
               id: `etsy-${item.listing_id}`,
               title: item.title,
               price:
@@ -448,16 +465,19 @@ export const Resources: React.FC<ResourcesProps> = ({
       ]);
 
       if (!controller.signal.aborted) {
+        if (collectedProducts.length > 0) {
+          resourceCache.set(cacheKey, collectedProducts);
+        }
         setIsLoading(false);
       }
     };
 
     void loadResources();
     return () => controller.abort();
-  }, [normalizedTitle, ebayAccessToken, bestBuyApiKey, etsyApiKey]);
+  }, [cacheKey, normalizedTitle, ebayAccessToken, bestBuyApiKey, etsyApiKey]);
 
   return (
-    <S.ResourcesContainer>
+    <S.ResourcesContainer $visible={visible}>
       <S.ResourcesHeader>
         <S.ResourcesTitle>Товары для осуществления вашей мечты</S.ResourcesTitle>
       </S.ResourcesHeader>
@@ -465,9 +485,8 @@ export const Resources: React.FC<ResourcesProps> = ({
       {isLoading && <S.ResourcesMessage>Ищем подходящие товары...</S.ResourcesMessage>}
 
       {!isLoading && products.length === 0 && (
-          <S.ResourcesMessage>Товары не найдены</S.ResourcesMessage>
+        <S.ResourcesMessage>Товары не найдены</S.ResourcesMessage>
       )}
-
 
       {products.length > 0 && (
         <S.ProductGrid>

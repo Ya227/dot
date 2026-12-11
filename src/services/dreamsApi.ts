@@ -1,6 +1,6 @@
-import { createApi, fetchBaseQuery } from "@reduxjs/toolkit/query/react";
+import { createApi } from "@reduxjs/toolkit/query/react";
 
-import { API_BASE_URL } from "./apiBaseUrl";
+import { baseQueryWithReauth } from "./baseQueryWithReauth";
 
 export interface Dream {
   id: string;
@@ -129,25 +129,9 @@ const isDreamArray = (value: unknown): value is Dream[] =>
     );
   });
 
-const getAccessToken = (): string | null => {
-  if (typeof window === "undefined") {
-    return null;
-  }
-  return window.localStorage.getItem("dot.accessToken");
-};
-
 export const dreamsApi = createApi({
   reducerPath: "dreamsApi",
-  baseQuery: fetchBaseQuery({
-    baseUrl: API_BASE_URL,
-    prepareHeaders: (headers) => {
-      const token = getAccessToken();
-      if (token) {
-        headers.set("Authorization", `Bearer ${token}`);
-      }
-      return headers;
-    },
-  }),
+  baseQuery: baseQueryWithReauth,
   tagTypes: ["Dream", "Plan"],
   keepUnusedDataFor: 60,
   endpoints: (builder) => ({
@@ -234,7 +218,10 @@ export const dreamsApi = createApi({
         { type: "Plan", id: dreamId },
       ],
     }),
-    createStage: builder.mutation<PlanStage, { dreamId: string; title: string; stage_order: number }>({
+    createStage: builder.mutation<
+      PlanStage,
+      { dreamId: string; title: string; stage_order: number }
+    >({
       query: ({ dreamId, title, stage_order }) => ({
         url: `dreams/${dreamId}/stages`,
         method: "POST",
@@ -289,6 +276,54 @@ export const dreamsApi = createApi({
         method: "PATCH",
         body: { title, deadline, is_completed },
       }),
+      invalidatesTags: (_result, error, { dreamId }) =>
+        error ? [] : [{ type: "Plan", id: dreamId }],
+      onQueryStarted: async ({ id, dreamId, is_completed }, { dispatch, queryFulfilled }) => {
+        try {
+          await queryFulfilled;
+        } catch {
+          return;
+        }
+        if (is_completed === undefined) return;
+
+        let updatedDreamProgress: number | undefined;
+        dispatch(
+          dreamsApi.util.updateQueryData("getDream", dreamId, (dream) => {
+            const stage = dream.stages.find((item) => item.tasks.some((task) => task.id === id));
+            const task = stage?.tasks.find((item) => item.id === id);
+            if (!stage || !task) return;
+
+            task.is_completed = is_completed;
+            const completedInStage = stage.tasks.filter((item) => item.is_completed).length;
+            stage.progress = stage.tasks.length
+              ? Math.round((completedInStage / stage.tasks.length) * 100)
+              : 0;
+            stage.status =
+              completedInStage === 0
+                ? "pending"
+                : completedInStage === stage.tasks.length
+                  ? "completed"
+                  : "in_progress";
+
+            const allTasks = dream.stages.flatMap((item) => item.tasks);
+            const completedTasks = allTasks.filter((item) => item.is_completed).length;
+            updatedDreamProgress = allTasks.length
+              ? Math.round((completedTasks / allTasks.length) * 100)
+              : 0;
+            dream.progress = updatedDreamProgress;
+          }),
+        );
+
+        if (updatedDreamProgress !== undefined) {
+          const progress = updatedDreamProgress;
+          dispatch(
+            dreamsApi.util.updateQueryData("getDreams", undefined, (dreams) => {
+              const dream = dreams.find((item) => item.id === dreamId);
+              if (dream) dream.progress = progress;
+            }),
+          );
+        }
+      },
     }),
     deleteTask: builder.mutation<void, { id: string; dreamId: string }>({
       query: ({ id }) => ({

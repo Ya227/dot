@@ -147,11 +147,7 @@ export const HabitsActivityDashboard: React.FC<HabitsActivityDashboardProps> = (
                 key={`label-${item.day}`}
                 visible={AXIS_TICK_DAYS.has(item.day)}
                 alignment={
-                  index === 0
-                    ? "start"
-                    : index === dailyActivity.length - 1
-                      ? "end"
-                      : "center"
+                  index === 0 ? "start" : index === dailyActivity.length - 1 ? "end" : "center"
                 }
               >
                 {item.dateLabel}

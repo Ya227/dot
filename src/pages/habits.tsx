@@ -7,7 +7,6 @@ import CreateHabitForm, { HabitFormData } from "../features/createHabitForm/crea
 import { HabitsActivityDashboard } from "../features/habitsActivityDashboard/habitsActivityDashboard";
 import HabitsList, { HabitItem, MOCK_HABITS } from "../features/habitsList/habitsList";
 
-
 const PageContainer = styled.div`
   max-width: 1280px;
   margin: 0 auto;
@@ -24,10 +23,7 @@ function Habits() {
         habit.id === habitId
           ? {
               ...habit,
-              completedCount: Math.max(
-                0,
-                habit.completedCount + (nextCompleted ? 1 : -1),
-              ),
+              completedCount: Math.max(0, habit.completedCount + (nextCompleted ? 1 : -1)),
               weekDays: habit.weekDays.map((completed, index) =>
                 index === dayIndex ? nextCompleted : completed,
               ),
@@ -58,10 +54,7 @@ function Habits() {
       <WelcomeHabits onNewHabitClick={() => setIsCreateFormOpen(true)} />
       <HabitsList habits={habits} onToggleDay={handleToggleDay} />
       {isCreateFormOpen && (
-        <CreateHabitForm
-          onSubmit={handleCreateHabit}
-          onCancel={() => setIsCreateFormOpen(false)}
-        />
+        <CreateHabitForm onSubmit={handleCreateHabit} onCancel={() => setIsCreateFormOpen(false)} />
       )}
       <HabitsActivityDashboard />
     </PageContainer>

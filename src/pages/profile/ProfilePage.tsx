@@ -10,16 +10,32 @@ import {
 import { getApiErrorMessage } from "../../services/dreamsApi";
 
 const CameraIcon = () => (
-  <svg width="14" height="14" viewBox="0 0 24 24" fill="none"
-    stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+  <svg
+    width="14"
+    height="14"
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="2"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+  >
     <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z" />
     <circle cx="12" cy="13" r="4" />
   </svg>
 );
 
 const SparklesIcon = () => (
-  <svg width="20" height="20" viewBox="0 0 24 24" fill="none"
-    stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+  <svg
+    width="20"
+    height="20"
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="2"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+  >
     <path d="m12 3-1.912 5.813a2 2 0 0 1-1.275 1.275L3 12l5.813 1.912a2 2 0 0 1 1.275 1.275L12 21l1.912-5.813a2 2 0 0 1 1.275-1.275L21 12l-5.813-1.912a2 2 0 0 1-1.275-1.275L12 3Z" />
   </svg>
 );
@@ -80,7 +96,6 @@ export const ProfilePage = () => {
   const lastNameId = useId();
   const newEmailId = useId();
   const emailPasswordId = useId();
-  const nameErrorId = useId();
   const emailFieldErrorId = useId();
   const emailPasswordErrorId = useId();
 
@@ -97,8 +112,7 @@ export const ProfilePage = () => {
     (firstName.trim() !== (me.first_name ?? "").trim() ||
       lastName.trim() !== (me.last_name ?? "").trim());
 
-  const hasEmailChanges =
-    !!me && newEmail.trim().toLowerCase() !== me.email.toLowerCase();
+  const hasEmailChanges = !!me && newEmail.trim().toLowerCase() !== me.email.toLowerCase();
 
   // ---- Сохранить имя/фамилию ----
   const handleSaveProfile = async () => {
@@ -125,7 +139,7 @@ export const ProfilePage = () => {
   const handleAvatarFile = async (file: File | null) => {
     if (!file) return;
     setAvatarError("");
-  
+
     if (!ALLOWED_AVATAR_TYPES.includes(file.type)) {
       setAvatarError("Допустимы только JPEG, PNG или WebP");
       return;
@@ -134,7 +148,7 @@ export const ProfilePage = () => {
       setAvatarError("Файл больше 5 МБ");
       return;
     }
-  
+
     setAvatarUploading(true);
     try {
       const dataUrl = await readFileAsDataUrl(file);
@@ -270,8 +284,7 @@ export const ProfilePage = () => {
     return (
       <S.PageWrapper>
         <S.Container>
-          Не удалось загрузить профиль.{" "}
-          <button onClick={() => refetch()}>Повторить</button>
+          Не удалось загрузить профиль. <button onClick={() => refetch()}>Повторить</button>
         </S.Container>
       </S.PageWrapper>
     );
@@ -292,53 +305,55 @@ export const ProfilePage = () => {
         <S.ContentGrid>
           {/* ЛЕВАЯ КОЛОНКА */}
           <S.ProfileCard>
-          <S.AvatarWrapper>
-            {me.avatar_url ? (
-              <img
-                src={me.avatar_url}
-                alt={`Аватар ${fullName}`}
-                style={{ width: "100%", height: "100%", objectFit: "cover", borderRadius: "50%" }}
+            <S.AvatarWrapper>
+              {me.avatar_url ? (
+                <img
+                  src={me.avatar_url}
+                  alt={`Аватар ${fullName}`}
+                  style={{ width: "100%", height: "100%", objectFit: "cover", borderRadius: "50%" }}
+                />
+              ) : (
+                <div className="avatar" aria-hidden="true">
+                  {initials}
+                </div>
+              )}
+
+              <button
+                type="button"
+                className="edit-icon"
+                onClick={() => fileInputRef.current?.click()}
+                aria-label="Изменить аватар"
+                disabled={avatarUploading}
+                style={{ padding: 0, border: "none" }}
+              >
+                <CameraIcon />
+              </button>
+
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept="image/jpeg,image/png,image/webp"
+                onChange={(e) => handleAvatarFile(e.target.files?.[0] ?? null)}
+                style={{ display: "none" }}
               />
-            ) : (
-              <div className="avatar" aria-hidden="true">{initials}</div>
-            )}
+            </S.AvatarWrapper>
 
-            <button
+            <S.ProfileName>{fullName}</S.ProfileName>
+            <S.ProfileEmail>{me.email}</S.ProfileEmail>
+
+            <S.ChangePhotoBtn
               type="button"
-              className="edit-icon"
               onClick={() => fileInputRef.current?.click()}
-              aria-label="Изменить аватар"
               disabled={avatarUploading}
-              style={{ padding: 0, border: "none" }}
             >
-              <CameraIcon />
-            </button>
+              {avatarUploading ? "Загрузка…" : "Изменить фото"}
+            </S.ChangePhotoBtn>
 
-            <input
-              ref={fileInputRef}
-              type="file"
-              accept="image/jpeg,image/png,image/webp"
-              onChange={(e) => handleAvatarFile(e.target.files?.[0] ?? null)}
-              style={{ display: "none" }}
-            />
-          </S.AvatarWrapper>
-
-          <S.ProfileName>{fullName}</S.ProfileName>
-          <S.ProfileEmail>{me.email}</S.ProfileEmail>
-
-          <S.ChangePhotoBtn
-            type="button"
-            onClick={() => fileInputRef.current?.click()}
-            disabled={avatarUploading}
-          >
-            {avatarUploading ? "Загрузка…" : "Изменить фото"}
-          </S.ChangePhotoBtn>
-
-          {avatarError && (
-            <div role="alert" style={{ color: "#ef4444", fontSize: 13, marginTop: 8 }}>
-              {avatarError}
-            </div>
-          )}
+            {avatarError && (
+              <div role="alert" style={{ color: "#ef4444", fontSize: 13, marginTop: 8 }}>
+                {avatarError}
+              </div>
+            )}
 
             <S.Divider />
 
@@ -377,22 +392,29 @@ export const ProfilePage = () => {
             {activeTab === "subscription" ? (
               <S.Section>
                 <h3>Тарифы и подписка</h3>
-                <p>Выберите, как вы хотите использовать Dot. Начните бесплатно — первая мечта с ИИ уже доступна.</p>
+                <p>
+                  Выберите, как вы хотите использовать Dot. Начните бесплатно — первая мечта с ИИ
+                  уже доступна.
+                </p>
 
                 {/* --- Блок "Первая мечта бесплатно" --- */}
-                <div style={{
-                  background: "#f9f5ff",
-                  border: "1px solid #e9d5ff",
-                  borderRadius: 12,
-                  padding: "16px 20px",
-                  margin: "24px 0",
-                  display: "flex",
-                  alignItems: "flex-start",
-                  gap: 12,
-                }}>
+                <div
+                  style={{
+                    background: "#f9f5ff",
+                    border: "1px solid #e9d5ff",
+                    borderRadius: 12,
+                    padding: "16px 20px",
+                    margin: "24px 0",
+                    display: "flex",
+                    alignItems: "flex-start",
+                    gap: 12,
+                  }}
+                >
                   <span style={{ fontSize: 24 }}>✨</span>
                   <div>
-                    <strong style={{ display: "block", marginBottom: 4 }}>Первая мечта с ИИ — бесплатно</strong>
+                    <strong style={{ display: "block", marginBottom: 4 }}>
+                      Первая мечта с ИИ — бесплатно
+                    </strong>
                     <span style={{ fontSize: 13, color: "var(--body)" }}>
                       Попробуйте, как ИИ помогает строить шаги к мечте. Дальше — по подписке.
                     </span>
@@ -400,22 +422,52 @@ export const ProfilePage = () => {
                 </div>
 
                 {/* --- Карточки тарифов --- */}
-                <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 16, marginBottom: 24 }}>
+                <div
+                  style={{
+                    display: "grid",
+                    gridTemplateColumns: "1fr 1fr",
+                    gap: 16,
+                    marginBottom: 24,
+                  }}
+                >
                   {/* Free */}
-                  <div style={{
-                    border: "1px solid var(--border)",
-                    borderRadius: 12,
-                    padding: 20,
-                    display: "flex",
-                    flexDirection: "column",
-                    gap: 12,
-                  }}>
+                  <div
+                    style={{
+                      border: "1px solid var(--border)",
+                      borderRadius: 12,
+                      padding: 20,
+                      display: "flex",
+                      flexDirection: "column",
+                      gap: 12,
+                    }}
+                  >
                     <div>
                       <strong style={{ fontSize: 16 }}>Free</strong>
-                      <span style={{ display: "block", fontSize: 12, color: "var(--body)", marginTop: 2 }}>Текущий план</span>
+                      <span
+                        style={{
+                          display: "block",
+                          fontSize: 12,
+                          color: "var(--body)",
+                          marginTop: 2,
+                        }}
+                      >
+                        {me.subscription_status === "pro" ? "Бесплатный тариф" : "Текущий план"}
+                      </span>
                     </div>
-                    <ul style={{ listStyle: "none", padding: 0, margin: 0, fontSize: 13, color: "var(--body)", display: "flex", flexDirection: "column", gap: 6 }}>
-                      <li>✅ 1 мечта с ИИ</li>
+                    <ul
+                      style={{
+                        listStyle: "none",
+                        padding: 0,
+                        margin: 0,
+                        fontSize: 13,
+                        color: "var(--body)",
+                        display: "flex",
+                        flexDirection: "column",
+                        gap: 6,
+                      }}
+                    >
+                      <li>✅ ИИ-чат для одной мечты</li>
+                      <li>✅ Неограниченное число мечт вручную</li>
                       <li>✅ Базовые привычки</li>
                     </ul>
                     <button
@@ -438,35 +490,59 @@ export const ProfilePage = () => {
                   </div>
 
                   {/* Pro */}
-                  <div style={{
-                    border: "1px solid var(--border)",
-                    borderRadius: 12,
-                    padding: 20,
-                    display: "flex",
-                    flexDirection: "column",
-                    gap: 12,
-                    position: "relative",
-                    opacity: 0.7,
-                  }}>
-                    <span style={{
-                      position: "absolute",
-                      top: -10,
-                      right: 12,
-                      background: "var(--purple)",
-                      color: "white",
-                      fontSize: 10,
-                      fontWeight: 700,
-                      padding: "2px 8px",
-                      borderRadius: 10,
-                      textTransform: "uppercase",
-                    }}>
-                      Скоро
+                  <div
+                    style={{
+                      border: "1px solid var(--border)",
+                      borderRadius: 12,
+                      padding: 20,
+                      display: "flex",
+                      flexDirection: "column",
+                      gap: 12,
+                      position: "relative",
+                      opacity: me.subscription_status === "pro" ? 1 : 0.7,
+                    }}
+                  >
+                    <span
+                      style={{
+                        position: "absolute",
+                        top: -10,
+                        right: 12,
+                        background: "var(--purple)",
+                        color: "white",
+                        fontSize: 10,
+                        fontWeight: 700,
+                        padding: "2px 8px",
+                        borderRadius: 10,
+                        textTransform: "uppercase",
+                      }}
+                    >
+                      {me.subscription_status === "pro" ? "Активен" : "Скоро"}
                     </span>
                     <div>
                       <strong style={{ fontSize: 16 }}>Pro</strong>
-                      <span style={{ display: "block", fontSize: 12, color: "var(--body)", marginTop: 2 }}>Для серьёзных целей</span>
+                      <span
+                        style={{
+                          display: "block",
+                          fontSize: 12,
+                          color: "var(--body)",
+                          marginTop: 2,
+                        }}
+                      >
+                        Для серьёзных целей
+                      </span>
                     </div>
-                    <ul style={{ listStyle: "none", padding: 0, margin: 0, fontSize: 13, color: "var(--body)", display: "flex", flexDirection: "column", gap: 6 }}>
+                    <ul
+                      style={{
+                        listStyle: "none",
+                        padding: 0,
+                        margin: 0,
+                        fontSize: 13,
+                        color: "var(--body)",
+                        display: "flex",
+                        flexDirection: "column",
+                        gap: 6,
+                      }}
+                    >
                       <li>✨ Безлимитные мечты с ИИ</li>
                       <li>📊 Расширенная аналитика</li>
                       <li>💬 Приоритетная поддержка</li>
@@ -486,19 +562,21 @@ export const ProfilePage = () => {
                         cursor: "not-allowed",
                       }}
                     >
-                      Скоро
+                      {me.subscription_status === "pro" ? "Текущий план" : "Скоро"}
                     </button>
                   </div>
                 </div>
 
                 {/* --- Подвал --- */}
-                <div style={{
-                  textAlign: "center",
-                  fontSize: 13,
-                  color: "var(--body)",
-                  padding: "16px 0",
-                  borderTop: "1px solid var(--border)",
-                }}>
+                <div
+                  style={{
+                    textAlign: "center",
+                    fontSize: 13,
+                    color: "var(--body)",
+                    padding: "16px 0",
+                    borderTop: "1px solid var(--border)",
+                  }}
+                >
                   🔒 Сейчас подписка недоступна. Мы работаем над этим — скоро всё будет!
                   <div style={{ fontSize: 11, color: "#9ca3af", marginTop: 4 }}>
                     Оплата пока не подключена

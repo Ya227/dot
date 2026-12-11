@@ -124,8 +124,7 @@ export const BarButton = styled.button<{
     border-radius: 6px 6px 2px 2px;
     background-color: ${({ highlighted, selected }) =>
       selected || highlighted ? "var(--purple)" : "#d8ccfb"};
-    box-shadow: ${({ selected }) =>
-      selected ? "0 0 0 2px var(--lavender)" : "none"};
+    box-shadow: ${({ selected }) => (selected ? "0 0 0 2px var(--lavender)" : "none")};
     transition:
       background-color 0.2s ease,
       transform 0.15s ease,

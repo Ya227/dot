@@ -115,9 +115,9 @@ export class DreamModel {
 
   static async updateProgress(id: string, progress: number): Promise<void> {
     const query = `
-      UPDATE dreams 
-      SET progress = $1, 
-      updated_at = CURRENT_TIMESTAMP 
+      UPDATE dreams
+      SET progress = $1,
+      updated_at = CURRENT_TIMESTAMP
       WHERE id = $2;
     `;
     await pool.query(query, [progress, id]);
