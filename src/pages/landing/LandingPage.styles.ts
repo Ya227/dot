@@ -7,6 +7,11 @@ export const HeroSection = styled.section`
   overflow: hidden;
   padding: 106px 0 96px;
   position: relative;
+
+  @media (max-width: 960px) {
+    min-height: 0;
+    padding-block: clamp(40px, 8vw, 80px);
+  }
 `;
 
 export const GlowOne = styled.div`
@@ -35,7 +40,7 @@ export const GlowTwo = styled.div`
 `;
 
 export const Container = styled.div`
-  width: min(1200px, calc(100% - 48px));
+  width: min(1200px, calc(100% - 2 * var(--page-gutter)));
   margin-inline: auto;
   position: relative;
   z-index: 1;
@@ -45,10 +50,10 @@ export const HeroGrid = styled.div`
   align-items: center;
   display: grid;
   gap: 60px;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
 
   @media (max-width: 960px) {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
     text-align: center;
   }
 
@@ -59,7 +64,7 @@ export const HeroGrid = styled.div`
 
 export const HeroCopy = styled.div`
   h1 {
-    font-size: clamp(40px, 5vw, 64px);
+    font-size: clamp(32px, 5vw, 64px);
     line-height: 1.1;
     max-width: 600px;
     margin-inline: auto;

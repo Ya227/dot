@@ -16,7 +16,7 @@ export const FormContainer = styled.div`
   background: linear-gradient(135deg, #5b21b6 0%, #7749c1 100%);
   border: 1px solid rgba(255, 255, 255, 0.2);
   border-radius: 24px;
-  padding: 32px;
+  padding: clamp(16px, 4vw, 32px);
   max-width: 640px;
   width: 100%;
   margin: 0 auto;

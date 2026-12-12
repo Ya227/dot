@@ -5,6 +5,7 @@
   "main": "./src/index.tsx",
   "scripts": {
     "test": "jest --coverage",
+    "test:server": "jest --config jest.server.config.cjs --coverage",
     "start": "brojs server --port=8099 --with-open-browser",
     "build": "npm run clean && brojs build --dev",
     "build:prod": "npm run clean && brojs build",

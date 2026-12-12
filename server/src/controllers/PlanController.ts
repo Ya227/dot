@@ -1,9 +1,19 @@
-import { Response } from "express";
+import { NextFunction, Response } from "express";
 
 import { AuthRequest } from "../middleware/auth";
 import { PlanStageModel, PlanTaskModel, DreamModel } from "../models";
+import { saveManualPlan } from "../services/manualPlan";
 
 export class PlanController {
+  static async save(req: AuthRequest, res: Response, next: NextFunction) {
+    try {
+      await saveManualPlan(req.params.dreamId as string, req.user!.id, req.body);
+      res.sendStatus(204);
+    } catch (error) {
+      next(error);
+    }
+  }
+
   // --- ЭТАПЫ (STAGES) ---
 
   static async createStage(req: AuthRequest, res: Response) {

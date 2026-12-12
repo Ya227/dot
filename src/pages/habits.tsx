@@ -10,7 +10,7 @@ import HabitsList, { HabitItem, MOCK_HABITS } from "../features/habitsList/habit
 const PageContainer = styled.div`
   max-width: 1280px;
   margin: 0 auto;
-  padding: 48px 40px 0;
+  padding: var(--page-spacing) var(--page-gutter);
 `;
 
 function Habits() {

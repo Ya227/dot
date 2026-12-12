@@ -1,26 +1,64 @@
-import React, { useState } from "react";
+import React, { useRef, useState } from "react";
 
 import * as S from "./planDream.styles";
-import { PlanDraftStage } from "../../services/dreamsApi";
+import {
+  getApiErrorMessage,
+  PlanDraftStage,
+  PlanRowVersion,
+  useSaveManualPlanMutation,
+} from "../../services/dreamsApi";
 
 interface PlanFormModalProps {
   title: string;
   submitLabel: string;
   initialStages: PlanDraftStage[];
-  saving: boolean;
+  dreamId: string;
+  baseline?: PlanRowVersion[];
   onClose: () => void;
-  onSubmit: (stages: PlanDraftStage[]) => Promise<void> | void;
 }
 
 export const PlanFormModal: React.FC<PlanFormModalProps> = ({
   title,
   submitLabel,
   initialStages,
-  saving,
+  dreamId,
+  baseline,
   onClose,
-  onSubmit,
 }) => {
   const [stages, setStages] = useState<PlanDraftStage[]>(initialStages);
+  const [originalVersions] = useState(baseline ?? []);
+  const [error, setError] = useState<string | null>(null);
+  const [savePlan, { isLoading: saving }] = useSaveManualPlanMutation();
+  const submitting = useRef(false);
+
+  const submit = async () => {
+    if (submitting.current) return;
+    const validStages = stages
+      .map((stage) => ({
+        ...stage,
+        title: stage.title.trim(),
+        tasks: stage.tasks
+          .filter((task) => task.title.trim())
+          .map((task) => ({ ...task, title: task.title.trim() })),
+      }))
+      .filter((stage) => stage.title && (originalVersions.length > 0 || stage.tasks.length > 0));
+
+    if (!originalVersions.length && !validStages.length) {
+      setError("Добавьте хотя бы одну задачу в план.");
+      return;
+    }
+
+    submitting.current = true;
+    setError(null);
+    try {
+      await savePlan({ dreamId, stages: validStages, baseline: originalVersions }).unwrap();
+      onClose();
+    } catch (error) {
+      setError(getApiErrorMessage(error, "Не удалось сохранить план. Попробуйте ещё раз."));
+    } finally {
+      submitting.current = false;
+    }
+  };
 
   const updateStageTitle = (stageIndex: number, stageTitle: string) => {
     setStages((current) =>
@@ -51,7 +89,11 @@ export const PlanFormModal: React.FC<PlanFormModalProps> = ({
   };
 
   return (
-    <S.ModalOverlay onMouseDown={(event) => event.target === event.currentTarget && onClose()}>
+    <S.ModalOverlay
+      onMouseDown={(event) => {
+        if (!submitting.current && event.target === event.currentTarget) onClose();
+      }}
+    >
       <S.Modal>
         <S.ModalTitle>{title}</S.ModalTitle>
         {stages.map((stage, stageIndex) => (
@@ -61,6 +103,7 @@ export const PlanFormModal: React.FC<PlanFormModalProps> = ({
             </S.DraftStageHeader>
 
             <S.DraftStageTitleInput
+              disabled={saving}
               value={stage.title}
               onChange={(event) => updateStageTitle(stageIndex, event.target.value)}
               placeholder={`Название этапа ${stageIndex + 1}`}
@@ -69,6 +112,7 @@ export const PlanFormModal: React.FC<PlanFormModalProps> = ({
             {stage.tasks.map((task, taskIndex) => (
               <S.DraftRow key={task.id || taskIndex}>
                 <S.DraftInput
+                  disabled={saving}
                   value={task.title}
                   onChange={(event) =>
                     updateTask(stageIndex, taskIndex, "title", event.target.value)
@@ -76,6 +120,7 @@ export const PlanFormModal: React.FC<PlanFormModalProps> = ({
                   placeholder="Название пункта"
                 />
                 <S.DraftInput
+                  disabled={saving}
                   type="date"
                   value={task.deadline}
                   onChange={(event) =>
@@ -84,6 +129,7 @@ export const PlanFormModal: React.FC<PlanFormModalProps> = ({
                 />
                 <S.DraftRemoveButton
                   type="button"
+                  disabled={saving}
                   onClick={() =>
                     setStages((current) =>
                       current.map((item, index) =>
@@ -102,6 +148,7 @@ export const PlanFormModal: React.FC<PlanFormModalProps> = ({
 
             <S.DraftButton
               type="button"
+              disabled={saving}
               onClick={() =>
                 setStages((current) =>
                   current.map((item, index) =>
@@ -125,6 +172,7 @@ export const PlanFormModal: React.FC<PlanFormModalProps> = ({
 
         <S.DraftButton
           type="button"
+          disabled={saving}
           onClick={() =>
             setStages((current) => [
               ...current,
@@ -138,11 +186,12 @@ export const PlanFormModal: React.FC<PlanFormModalProps> = ({
           + Добавить этап
         </S.DraftButton>
 
+        {error && <S.TaskError role="alert">{error}</S.TaskError>}
         <S.ModalActions>
-          <S.DraftButton type="button" onClick={onClose}>
+          <S.DraftButton type="button" onClick={onClose} disabled={saving}>
             Отмена
           </S.DraftButton>
-          <S.DraftButton type="button" onClick={() => void onSubmit(stages)} disabled={saving}>
+          <S.DraftButton type="button" onClick={() => void submit()} disabled={saving}>
             {saving ? "Сохранение..." : submitLabel}
           </S.DraftButton>
         </S.ModalActions>

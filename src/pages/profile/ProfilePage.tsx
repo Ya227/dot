@@ -422,14 +422,7 @@ export const ProfilePage = () => {
                 </div>
 
                 {/* --- Карточки тарифов --- */}
-                <div
-                  style={{
-                    display: "grid",
-                    gridTemplateColumns: "1fr 1fr",
-                    gap: 16,
-                    marginBottom: 24,
-                  }}
-                >
+                <S.SubscriptionGrid>
                   {/* Free */}
                   <div
                     style={{
@@ -565,7 +558,7 @@ export const ProfilePage = () => {
                       {me.subscription_status === "pro" ? "Текущий план" : "Скоро"}
                     </button>
                   </div>
-                </div>
+                </S.SubscriptionGrid>
 
                 {/* --- Подвал --- */}
                 <div

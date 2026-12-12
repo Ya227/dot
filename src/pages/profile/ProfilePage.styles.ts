@@ -3,7 +3,7 @@ import styled from "@emotion/styled";
 export const PageWrapper = styled.div`
   background: #f8f9fb;
   min-height: 100vh;
-  padding: 60px 24px;
+  padding: var(--page-spacing) var(--page-gutter);
   font-family: "Plus Jakarta Sans", sans-serif;
   color: var(--ink);
 `;
@@ -42,12 +42,12 @@ export const PageHeader = styled.div`
 
 export const ContentGrid = styled.div`
   display: grid;
-  grid-template-columns: 360px 1fr; /* Было 320px */
+  grid-template-columns: minmax(280px, 360px) minmax(0, 1fr);
   gap: 24px;
   align-items: start;
 
   @media (max-width: 900px) {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 `;
 
@@ -55,7 +55,8 @@ export const ContentGrid = styled.div`
 export const ProfileCard = styled.div`
   background: white;
   border-radius: 20px;
-  padding: 40px 32px;
+  padding: clamp(20px, 4vw, 40px) clamp(16px, 3vw, 32px);
+  overflow-wrap: anywhere;
   box-shadow: 0 4px 20px rgba(0, 0, 0, 0.03);
   text-align: center;
 `;
@@ -166,14 +167,14 @@ export const SettingsCard = styled.div`
 export const Tabs = styled.div`
   display: flex;
   border-bottom: 1px solid var(--border);
-  padding: 0 32px;
+  padding-inline: clamp(16px, 3vw, 32px);
+  column-gap: clamp(16px, 3vw, 32px);
 `;
 
 export const Tab = styled.button<{ active?: boolean }>`
   background: none;
   border: none;
   padding: 20px 0;
-  margin-right: 32px;
   font-size: 15px;
   font-weight: 600;
   color: ${({ active }) => (active ? "var(--purple)" : "var(--body)")};
@@ -199,7 +200,7 @@ export const Tab = styled.button<{ active?: boolean }>`
 `;
 
 export const Section = styled.div`
-  padding: 32px;
+  padding: clamp(16px, 3vw, 32px);
   border-bottom: 1px solid var(--border);
 
   h3 {
@@ -218,12 +219,23 @@ export const Section = styled.div`
 
 export const FormRow = styled.div`
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 24px;
   margin-bottom: 24px;
 
   @media (max-width: 600px) {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
+  }
+`;
+
+export const SubscriptionGrid = styled.div`
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  margin-bottom: 24px;
+
+  @media (max-width: 600px) {
+    grid-template-columns: minmax(0, 1fr);
   }
 `;
 

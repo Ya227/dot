@@ -20,22 +20,22 @@ import {
 const PageContainer = styled.div`
   max-width: 1280px;
   margin: 0 auto;
-  padding: 48px 40px 0; /* 48px сверху, 40px по бокам */
+  padding: var(--page-spacing) var(--page-gutter);
 `;
 
 const CardsGrid = styled.div`
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
-  gap: 24px;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 290px), 1fr));
+  gap: clamp(14px, 2vw, 24px);
 `;
 
 const DashboardLayout = styled.div`
   display: grid;
-  grid-template-columns: 1fr 360px;
+  grid-template-columns: minmax(0, 1fr) minmax(300px, 360px);
   gap: 32px;
 
   @media (max-width: 1024px) {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 `;
 
@@ -43,6 +43,12 @@ const Sidebar = styled.aside`
   display: flex;
   flex-direction: column;
   gap: 24px;
+
+  @media (min-width: 701px) and (max-width: 1024px) {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+  }
 `;
 
 const GridMessage = styled.p`
@@ -57,7 +63,7 @@ const ModalBackdrop = styled.div`
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 24px;
+  padding: var(--page-gutter);
   overflow-y: auto;
   background: rgba(17, 24, 39, 0.65);
 `;
