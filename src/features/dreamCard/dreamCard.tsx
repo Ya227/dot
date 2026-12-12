@@ -3,6 +3,7 @@ import React from "react";
 import { useNavigate } from "react-router-dom";
 
 import * as S from "./dreamCard.styles";
+import { DreamStatus } from "../../services/dreamsApi";
 
 export interface DreamCardProps {
   dreamId: string;
@@ -10,8 +11,22 @@ export interface DreamCardProps {
   title: string;
   progress: number;
   targetDate: string;
+  status: DreamStatus;
   onContinueChat?: () => void;
+  onEdit?: () => void;
+  onDelete?: () => void;
 }
+
+const getStatusLabel = (status: DreamStatus): string => {
+  switch (status) {
+    case "active":
+      return "Активен";
+    case "completed":
+      return "Завершен";
+    default:
+      return "Не начат";
+  }
+};
 
 export const DreamCard: React.FC<DreamCardProps> = ({
   dreamId,
@@ -19,7 +34,10 @@ export const DreamCard: React.FC<DreamCardProps> = ({
   title,
   progress,
   targetDate,
+  status,
   onContinueChat,
+  onEdit,
+  onDelete,
 }) => {
   const navigate = useNavigate();
 
@@ -30,6 +48,7 @@ export const DreamCard: React.FC<DreamCardProps> = ({
     <S.CardContainer onClick={handleCardClick} style={{ cursor: "pointer" }}>
       <S.ImageWrapper>
         <S.CardImage src={imageSrc} alt={title} />
+        <S.DreamStatusBadge status={status}>{getStatusLabel(status)}</S.DreamStatusBadge>
       </S.ImageWrapper>
 
       <S.CardContent>
@@ -63,16 +82,35 @@ export const DreamCard: React.FC<DreamCardProps> = ({
             <span>{targetDate}</span>
           </S.DateWrapper>
 
-          <S.ChatButton
-            onClick={(event) => {
-              if (onContinueChat) {
+          <S.CardActions>
+            <S.EditButton
+              type="button"
+              onClick={(event) => {
                 event.stopPropagation();
-                onContinueChat();
-              }
-            }}
-          >
-            Продолжить чат
-          </S.ChatButton>
+                onEdit?.();
+              }}
+            >
+              Редактировать
+            </S.EditButton>
+            <S.ChatButton
+              type="button"
+              onClick={(event) => {
+                event.stopPropagation();
+                onContinueChat?.();
+              }}
+            >
+              Продолжить чат
+            </S.ChatButton>
+            <S.DeleteButton
+              type="button"
+              onClick={(event) => {
+                event.stopPropagation();
+                onDelete?.();
+              }}
+            >
+              Удалить
+            </S.DeleteButton>
+          </S.CardActions>
         </S.CardFooter>
       </S.CardContent>
     </S.CardContainer>

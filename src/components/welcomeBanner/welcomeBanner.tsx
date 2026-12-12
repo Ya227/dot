@@ -74,9 +74,7 @@ export const WelcomeBanner: React.FC<WelcomeBannerProps> = ({
         <S.Subtitle>{date}</S.Subtitle>
         <S.TitleWrapper>
           <h1>Здравствуйте, {username}</h1>
-          <span role="img" aria-label="waving hand">
-            👋
-          </span>
+          <S.WelcomeStar aria-hidden="true">✦</S.WelcomeStar>
         </S.TitleWrapper>
         <S.Description>
           {prefix}

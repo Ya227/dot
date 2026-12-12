@@ -7,6 +7,7 @@ import { UserModel } from "../models";
 
 const BCRYPT_ROUNDS = 12;
 const MAX_PASSWORD_BYTES = 72;
+const MAX_AVATAR_URL_LENGTH = 7 * 1024 * 1024;
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
@@ -102,11 +103,8 @@ export class ProfileController {
 
       if (Object.prototype.hasOwnProperty.call(req.body, "avatar_url")) {
         const value = req.body.avatar_url;
-        if (value !== null && (typeof value !== "string" || value.length > 2048)) {
-          throw new AppError(
-            "avatar_url должен быть строкой не длиннее 2048 символов или null",
-            400,
-          );
+        if (value !== null && (typeof value !== "string" || value.length > MAX_AVATAR_URL_LENGTH)) {
+          throw new AppError("avatar_url должен быть строкой не длиннее 7 МБ или null", 400);
         }
         data.avatar_url = typeof value === "string" ? value.trim() || null : null;
       }

@@ -2,11 +2,11 @@ import styled from "@emotion/styled";
 
 export const PageWrapper = styled.div`
   background: linear-gradient(180deg, #ede9fe 0%, #f8f6ff 56%, #fff 100%);
-  min-height: 100vh;
+  min-height: 100dvh;
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 40px 24px;
+  padding: var(--page-spacing) var(--page-gutter);
   position: relative;
   overflow: hidden;
 `;
@@ -41,7 +41,7 @@ export const FormCard = styled.div`
   border: 1px solid var(--border);
   border-radius: 24px;
   box-shadow: 0 20px 40px rgba(124, 58, 237, 0.08);
-  padding: 48px 40px;
+  padding: clamp(24px, 5vw, 48px) clamp(16px, 4vw, 40px);
   width: 100%;
   max-width: 460px;
   position: relative;
@@ -57,7 +57,7 @@ export const Header = styled.div`
 
   h1 {
     font-family: "Plus Jakarta Sans", sans-serif;
-    font-size: 32px;
+    font-size: clamp(24px, 5vw, 32px);
     font-weight: 700;
     color: var(--violet);
     letter-spacing: -0.02em;

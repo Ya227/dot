@@ -1,3 +1,5 @@
+import { PoolClient } from "pg";
+
 import pool from "./database";
 import { IPlanTask } from "./PlanTask";
 
@@ -14,13 +16,18 @@ export interface IPlanStage {
 }
 
 export class PlanStageModel {
-  static async create(dreamId: string, title: string, stageOrder: number): Promise<IPlanStage> {
+  static async create(
+    dreamId: string,
+    title: string,
+    stageOrder: number,
+    client?: PoolClient,
+  ): Promise<IPlanStage> {
     const query = `
       INSERT INTO plan_stages (dream_id, title, stage_order)
       VALUES ($1, $2, $3)
       RETURNING *;
     `;
-    const result = await pool.query(query, [dreamId, title, stageOrder]);
+    const result = await (client ?? pool).query(query, [dreamId, title, stageOrder]);
     return result.rows[0];
   }
 
@@ -44,14 +51,14 @@ export class PlanStageModel {
     return result.rows[0];
   }
 
-  static async updateProgress(id: string, progress: number, status: string): Promise<void> {
-    const query = `
-      UPDATE plan_stages 
-      SET progress = $1, status = $2, updated_at = CURRENT_TIMESTAMP 
-      WHERE id = $3;
-    `;
-    await pool.query(query, [progress, status, id]);
-  }
+  // static async updateProgress(id: string, progress: number, status: string): Promise<void> {
+  //   const query = `
+  //     UPDATE plan_stages
+  //     SET progress = $1, status = $2, updated_at = CURRENT_TIMESTAMP
+  //     WHERE id = $3;
+  //   `;
+  //   await pool.query(query, [progress, status, id]);
+  // }
 
   static async updateById(
     id: string,

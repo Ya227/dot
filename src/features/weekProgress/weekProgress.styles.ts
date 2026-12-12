@@ -4,7 +4,7 @@ export const WeekContainer = styled.div`
   background: var(--page);
   border: 1px solid var(--border);
   border-radius: 20px;
-  padding: 20px;
+  padding: clamp(14px, 3vw, 20px);
   display: flex;
   flex-direction: column;
   gap: 16px;
@@ -54,8 +54,8 @@ export const DayLabel = styled.span`
 `;
 
 export const DayCircle = styled.div<{ completed?: boolean; active?: boolean }>`
-  width: 32px;
-  height: 32px;
+  width: clamp(26px, 8vw, 32px);
+  height: clamp(26px, 8vw, 32px);
   border-radius: 50%;
   display: flex;
   align-items: center;

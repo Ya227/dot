@@ -43,8 +43,8 @@ export class DreamModel {
     imageUrl?: string,
   ): Promise<IDream> {
     const query = `
-      INSERT INTO dreams (user_id, title, description, target_date, image_url)
-      VALUES ($1, $2, $3, $4, $5)
+      INSERT INTO dreams (user_id, title, description, target_date, image_url, dream_status)
+      VALUES ($1, $2, $3, $4, $5, 'not_started')
       RETURNING *;
     `;
     const result = await pool.query(query, [
@@ -115,9 +115,9 @@ export class DreamModel {
 
   static async updateProgress(id: string, progress: number): Promise<void> {
     const query = `
-      UPDATE dreams 
-      SET progress = $1, 
-      updated_at = CURRENT_TIMESTAMP 
+      UPDATE dreams
+      SET progress = $1,
+      updated_at = CURRENT_TIMESTAMP
       WHERE id = $2;
     `;
     await pool.query(query, [progress, id]);

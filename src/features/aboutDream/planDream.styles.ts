@@ -257,7 +257,7 @@ export const PlanSectionFooter = styled.div`
 
 export const PlanSummary = styled.div`
   display: grid;
-  grid-template-columns: minmax(280px, 1fr) repeat(3, auto);
+  grid-template-columns: minmax(0, 1fr) repeat(3, auto);
   gap: 1.25rem;
   align-items: center;
   padding: 1.25rem 1.5rem;
@@ -265,6 +265,16 @@ export const PlanSummary = styled.div`
   border: 1px solid var(--border);
   border-radius: 1rem;
   background: var(--page);
+
+  @media (max-width: 600px) {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0.75rem;
+    padding: 1rem;
+
+    & > :first-child {
+      grid-column: 1 / -1;
+    }
+  }
 `;
 
 export const SummaryLabel = styled.p`
@@ -295,7 +305,6 @@ export const SummaryProgressFill = styled.div<{ width: number }>`
 `;
 
 export const SummaryStat = styled.div`
-  min-width: 90px;
   text-align: center;
 `;
 
@@ -325,10 +334,17 @@ export const StageHeader = styled.button`
   color: var(--ink);
   cursor: pointer;
   text-align: left;
+
+  @media (max-width: 480px) {
+    grid-template-columns: 20px minmax(0, 1fr) auto;
+    padding: 0.75rem;
+    gap: 0.45rem;
+  }
 `;
 
 export const StageTitle = styled.span`
   font-weight: 750;
+  overflow-wrap: anywhere;
 `;
 
 export const StageBadge = styled.span<{ $completed?: boolean }>`
@@ -338,11 +354,22 @@ export const StageBadge = styled.span<{ $completed?: boolean }>`
   background: ${(props) => (props.$completed ? "#dff6ef" : "var(--lavender)")};
   font-size: 0.75rem;
   font-weight: 700;
+
+  @media (max-width: 480px) {
+    grid-column: 2;
+    grid-row: 2;
+    justify-self: start;
+  }
 `;
 
 export const StageProgress = styled.span`
   color: var(--purple);
   font-weight: 800;
+
+  @media (max-width: 480px) {
+    grid-column: 3;
+    grid-row: 1;
+  }
 `;
 
 export const StageTasks = styled.div`
@@ -359,6 +386,12 @@ export const TaskRow = styled.label`
   min-height: 52px;
   padding: 0.65rem 1.25rem;
   cursor: pointer;
+
+  @media (max-width: 480px) {
+    grid-template-columns: 20px minmax(0, 1fr);
+    gap: 0.25rem 0.65rem;
+    padding: 0.65rem 0.75rem;
+  }
 `;
 
 export const StageChevron = styled.span<{ $open: boolean }>`
@@ -370,7 +403,7 @@ export const StageChevron = styled.span<{ $open: boolean }>`
   flex-shrink: 0;
   color: inherit;
   transition: transform 0.2s ease;
-  transform: ${({ $open }) => ($open ? 'rotate(90deg)' : 'rotate(0deg)')};
+  transform: ${({ $open }) => ($open ? "rotate(90deg)" : "rotate(0deg)")};
 
   svg {
     width: 18px;
@@ -383,7 +416,6 @@ export const StageChevron = styled.span<{ $open: boolean }>`
   }
 `;
 
-
 export const TaskCheckbox = styled.input`
   width: 18px;
   height: 18px;
@@ -393,6 +425,7 @@ export const TaskCheckbox = styled.input`
 export const TaskTitle = styled.span<{ $completed?: boolean }>`
   color: var(--ink);
   font-size: 0.9rem;
+  overflow-wrap: anywhere;
   ${(props) => props.$completed && `text-decoration: line-through; color: var(--muted);`}
 `;
 
@@ -400,6 +433,10 @@ export const TaskDeadline = styled.span`
   color: var(--muted);
   font-size: 0.75rem;
   white-space: nowrap;
+
+  @media (max-width: 480px) {
+    grid-column: 2;
+  }
 `;
 
 export const EmptyPlan = styled.div`
@@ -408,25 +445,32 @@ export const EmptyPlan = styled.div`
   color: var(--muted);
 `;
 
+export const TaskError = styled.p`
+  margin: 0 0 0.75rem;
+  color: var(--danger, #b42318);
+  font-size: 0.875rem;
+`;
+
 export const ModalOverlay = styled.div`
   position: fixed;
   inset: 0;
   z-index: 100;
   display: grid;
   place-items: center;
-  padding: 1.5rem;
+  padding: var(--page-gutter);
   background: rgba(35, 32, 52, 0.35);
 `;
 
 export const Modal = styled.div`
   width: min(720px, 100%);
-  max-height: calc(100vh - 3rem);
+  min-width: 0;
+  max-height: calc(100dvh - 2 * var(--page-gutter));
   overflow: auto;
   border-radius: 1.25rem;
   background: var(--page);
   border: 1px solid var(--border);
   box-shadow: 0 24px 70px rgba(35, 32, 52, 0.24);
-  padding: 1.5rem;
+  padding: clamp(12px, 4vw, 24px);
 `;
 
 export const ModalTitle = styled.h2`
@@ -450,10 +494,20 @@ export const DraftRow = styled.div`
   align-items: center;
   gap: 0.75rem;
   margin-top: 0.65rem;
+
+  @media (max-width: 520px) {
+    grid-template-columns: minmax(0, 1fr) 44px;
+    gap: 0.5rem;
+
+    & > :first-child {
+      grid-column: 1 / -1;
+    }
+  }
 `;
 
 export const DraftInput = styled.input`
   width: 100%;
+  min-width: 0;
   height: 44px;
   padding: 0 1rem;
   box-sizing: border-box;
@@ -513,6 +567,7 @@ export const ModalActions = styled.div`
   justify-content: flex-end;
   gap: 0.75rem;
   margin-top: 1.25rem;
+  flex-wrap: wrap;
 `;
 
 export const DraftStageHeader = styled.div`
@@ -533,7 +588,7 @@ export const DraftStageNumber = styled.span`
 `;
 
 export const DraftStageTitleInput = styled(DraftInput)`
-  width: calc(100% - 44px - 0.75rem);
+  width: 100%;
   height: 44px;
   padding: 0 1rem;
   font-weight: 700;

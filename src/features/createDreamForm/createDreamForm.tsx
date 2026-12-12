@@ -1,7 +1,13 @@
 import React, { useEffect, useRef, useState } from "react";
 
 import * as S from "./createDreamForm.styles";
-import { getApiErrorMessage, useCreateDreamMutation } from "../../services/dreamsApi";
+import {
+  Dream,
+  DreamStatus,
+  getApiErrorMessage,
+  useCreateDreamMutation,
+  useUpdateDreamMutation,
+} from "../../services/dreamsApi";
 
 const MAX_IMAGE_SIZE_BYTES = 5 * 1024 * 1024;
 const ALLOWED_IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp"];
@@ -27,30 +33,39 @@ export interface DreamFormData {
   description: string;
   deadline: string;
   image: File | null;
+  dream_status: DreamStatus;
 }
 
 interface CreateDreamFormProps {
+  dream?: Dream;
   onSubmit?: (data: DreamFormData) => void;
+  onCancel?: () => void;
 }
 
-export const CreateDreamForm: React.FC<CreateDreamFormProps> = ({ onSubmit }) => {
-  const [formData, setFormData] = useState<DreamFormData>({
-    title: "",
-    description: "",
-    deadline: "",
-    image: null,
-  });
+const getDreamStatus = (status?: string): DreamStatus =>
+  status === "active" || status === "completed" ? status : "not_started";
 
-  const [imagePreviewUrl, setImagePreviewUrl] = useState<string | null>(null);
+export const CreateDreamForm: React.FC<CreateDreamFormProps> = ({ dream, onSubmit, onCancel }) => {
+  const [formData, setFormData] = useState<DreamFormData>(() => ({
+    title: dream?.title ?? "",
+    description: dream?.description ?? "",
+    deadline: dream?.target_date?.slice(0, 10) ?? "",
+    image: null,
+    dream_status: getDreamStatus(dream?.dream_status),
+  }));
+
+  const [imagePreviewUrl, setImagePreviewUrl] = useState<string | null>(dream?.image_url ?? null);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [submitError, setSubmitError] = useState("");
   const [isSubmitted, setIsSubmitted] = useState(false);
   const imageInputRef = useRef<HTMLInputElement>(null);
-  const [createDream, { isLoading: isSubmitting }] = useCreateDreamMutation();
+  const [createDream, { isLoading: isCreating }] = useCreateDreamMutation();
+  const [updateDream, { isLoading: isUpdating }] = useUpdateDreamMutation();
+  const isSubmitting = isCreating || isUpdating;
 
   useEffect(
     () => () => {
-      if (imagePreviewUrl) {
+      if (imagePreviewUrl?.startsWith("blob:")) {
         URL.revokeObjectURL(imagePreviewUrl);
       }
     },
@@ -124,24 +139,39 @@ export const CreateDreamForm: React.FC<CreateDreamFormProps> = ({ onSubmit }) =>
     setIsSubmitted(false);
 
     try {
-      const imageUrl = formData.image ? await readFileAsDataUrl(formData.image) : null;
-      await createDream({
+      const imageUrl = formData.image
+        ? await readFileAsDataUrl(formData.image)
+        : (dream?.image_url ?? null);
+      const dreamFields = {
         title: formData.title,
         description: formData.description,
         target_date: formData.deadline,
         image_url: imageUrl,
-      }).unwrap();
+      };
+
+      if (dream) {
+        await updateDream({
+          id: dream.id,
+          ...dreamFields,
+          dream_status: formData.dream_status,
+        }).unwrap();
+      } else {
+        await createDream(dreamFields).unwrap();
+      }
 
       onSubmit?.(formData);
-      setFormData({
-        title: "",
-        description: "",
-        deadline: "",
-        image: null,
-      });
-      setImagePreviewUrl(null);
-      if (imageInputRef.current) {
-        imageInputRef.current.value = "";
+      if (!dream) {
+        setFormData({
+          title: "",
+          description: "",
+          deadline: "",
+          image: null,
+          dream_status: "not_started",
+        });
+        setImagePreviewUrl(null);
+        if (imageInputRef.current) {
+          imageInputRef.current.value = "";
+        }
       }
       setIsSubmitted(true);
     } catch (error) {
@@ -152,7 +182,7 @@ export const CreateDreamForm: React.FC<CreateDreamFormProps> = ({ onSubmit }) =>
 
   return (
     <S.FormContainer>
-      <S.FormTitle>Создать новую мечту</S.FormTitle>
+      <S.FormTitle>{dream ? "Редактировать мечту" : "Создать новую мечту"}</S.FormTitle>
       <S.FormSubtitle>Сформулируйте вашу цель и двигайтесь к ней шаг за шагом</S.FormSubtitle>
 
       <S.StyledForm onSubmit={handleSubmit}>
@@ -207,6 +237,26 @@ export const CreateDreamForm: React.FC<CreateDreamFormProps> = ({ onSubmit }) =>
           {errors.title && <S.ErrorMessage>{errors.title}</S.ErrorMessage>}
         </S.FormGroup>
 
+        <S.FormGroup>
+          <S.Label htmlFor="dream_status">Статус мечты</S.Label>
+          <S.StatusSelect
+            id="dream_status"
+            name="dream_status"
+            value={formData.dream_status}
+            onChange={(event) => {
+              const status = event.target.value;
+              if (status === "not_started" || status === "active" || status === "completed") {
+                setFormData((previous) => ({ ...previous, dream_status: status }));
+              }
+              setIsSubmitted(false);
+            }}
+          >
+            <option value="not_started">Не начат</option>
+            <option value="active">Активен</option>
+            <option value="completed">Завершен</option>
+          </S.StatusSelect>
+        </S.FormGroup>
+
         {/* Дедлайн */}
         <S.FormGroup>
           <S.Label htmlFor="deadline">Планируемая дата достижения</S.Label>
@@ -236,9 +286,18 @@ export const CreateDreamForm: React.FC<CreateDreamFormProps> = ({ onSubmit }) =>
         </S.FormGroup>
 
         {submitError && <S.ErrorMessage role="alert">{submitError}</S.ErrorMessage>}
-        {isSubmitted && <S.UploadText role="status">Мечта успешно сохранена!</S.UploadText>}
+        {isSubmitted && (
+          <S.UploadText role="status">
+            {dream ? "Изменения сохранены!" : "Мечта успешно сохранена!"}
+          </S.UploadText>
+        )}
+        {onCancel && (
+          <S.SubmitButton type="button" disabled={isSubmitting} onClick={onCancel}>
+            Отмена
+          </S.SubmitButton>
+        )}
         <S.SubmitButton type="submit" disabled={isSubmitting}>
-          {isSubmitting ? "Сохраняем..." : "Создать мечту ✨"}
+          {isSubmitting ? "Сохраняем..." : dream ? "Сохранить изменения" : "Создать мечту ✨"}
         </S.SubmitButton>
       </S.StyledForm>
     </S.FormContainer>

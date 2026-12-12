@@ -8,9 +8,24 @@ CREATE TABLE IF NOT EXISTS users (
     avatar_url TEXT,
     subscription_status VARCHAR(50) DEFAULT 'free',
     ai_requests_count INT DEFAULT 0,
+    free_ai_dream_id UUID,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
+
+ALTER TABLE users ADD COLUMN IF NOT EXISTS free_ai_dream_id UUID;
+
+-- Browser refresh sessions; only SHA-256 hashes of refresh tokens are stored.
+CREATE TABLE IF NOT EXISTS auth_sessions (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    refresh_token_hash CHAR(64) NOT NULL UNIQUE,
+    expires_at TIMESTAMPTZ NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE INDEX IF NOT EXISTS idx_auth_sessions_expiry ON auth_sessions (expires_at);
 
 -- Таблица мечт
 CREATE TABLE IF NOT EXISTS dreams (
@@ -53,6 +68,21 @@ CREATE TABLE IF NOT EXISTS plan_tasks (
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
+
+-- Временные предложения AI-корректировки; в основной план попадают только после подтверждения.
+CREATE TABLE IF NOT EXISTS plan_ai_proposals (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    dream_id UUID NOT NULL REFERENCES dreams(id) ON DELETE CASCADE,
+    user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    draft JSONB NOT NULL CHECK (jsonb_typeof(draft) = 'object'),
+    source_plan_fingerprint TEXT NOT NULL,
+    expires_at TIMESTAMPTZ NOT NULL,
+    consumed_at TIMESTAMPTZ,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE INDEX IF NOT EXISTS idx_plan_ai_proposals_expiry
+    ON plan_ai_proposals (expires_at);
 
 -- Таблица привычек
 CREATE TABLE IF NOT EXISTS habits (

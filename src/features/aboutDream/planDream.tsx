@@ -1,12 +1,7 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 
 import * as S from "./planDream.styles";
-import {
-  PlanStage,
-  useUpdateDreamMutation,
-  useUpdateStageMutation,
-  useUpdateTaskMutation,
-} from "../../services/dreamsApi";
+import { getApiErrorMessage, PlanStage, useUpdateTaskMutation } from "../../services/dreamsApi";
 
 interface PlanDreamProps {
   dreamId: string;
@@ -23,9 +18,10 @@ export const PlanDream: React.FC<PlanDreamProps> = ({
   const [openStages, setOpenStages] = useState<Set<string>>(
     new Set(serverStages.map((stage) => stage.id)),
   );
+  const [pendingTaskId, setPendingTaskId] = useState<string | null>(null);
+  const [taskError, setTaskError] = useState<string | null>(null);
+  const pendingTaskIdRef = useRef<string | null>(null);
   const [updateTask] = useUpdateTaskMutation();
-  const [updateStage] = useUpdateStageMutation();
-  const [updateDream] = useUpdateDreamMutation();
 
   useEffect(() => setStages(serverStages), [serverStages]);
 
@@ -40,50 +36,51 @@ export const PlanDream: React.FC<PlanDreamProps> = ({
 
   useEffect(() => onProgressChange(progressPercentage), [progressPercentage, onProgressChange]);
 
-  const toggleTask = async (stage: PlanStage, taskId: string) => {
+  const toggleTask = async (taskId: string) => {
+    if (pendingTaskIdRef.current) return;
+    const stage = stages.find((item) => item.tasks.some((task) => task.id === taskId));
+    if (!stage) return;
     const task = stage.tasks.find((item) => item.id === taskId);
     if (!task) return;
     const isCompleted = !task.is_completed;
-    await updateTask({ id: taskId, dreamId, is_completed: isCompleted }).unwrap();
 
-    const nextStages = stages.map((item) =>
-      item.id === stage.id
-        ? {
-            ...item,
-            tasks: item.tasks.map((entry) =>
-              entry.id === taskId ? { ...entry, is_completed: isCompleted } : entry,
-            ),
-          }
-        : item,
+    pendingTaskIdRef.current = taskId;
+    setPendingTaskId(taskId);
+    setTaskError(null);
+    setStages((current) =>
+      current.map((item) =>
+        item.id === stage.id
+          ? {
+              ...item,
+              tasks: item.tasks.map((entry) =>
+                entry.id === taskId ? { ...entry, is_completed: isCompleted } : entry,
+              ),
+            }
+          : item,
+      ),
     );
-    setStages(nextStages);
 
-    const nextTasks = nextStages.flatMap((item) => item.tasks);
-    const nextCompleted = nextTasks.filter((item) => item.is_completed).length;
-    const nextProgress = nextTasks.length
-      ? Math.round((nextCompleted / nextTasks.length) * 100)
-      : 0;
-
-    const changedStage = nextStages.find((item) => item.id === stage.id);
-    if (changedStage) {
-      const stageCompleted =
-        changedStage.tasks.length > 0 && changedStage.tasks.every((item) => item.is_completed);
-      const stageProgress = changedStage.tasks.length
-        ? Math.round(
-            (changedStage.tasks.filter((item) => item.is_completed).length /
-              changedStage.tasks.length) *
-              100,
-          )
-        : 0;
-      await updateStage({
-        id: changedStage.id,
-        dreamId,
-        title: changedStage.title,
-        status: stageCompleted ? "completed" : stageProgress > 0 ? "in_progress" : "pending",
-        progress: stageProgress,
-      }).unwrap();
+    try {
+      await updateTask({ id: taskId, dreamId, is_completed: isCompleted }).unwrap();
+    } catch (error) {
+      setStages((current) =>
+        current.map((item) =>
+          item.id === stage.id
+            ? {
+                ...item,
+                tasks: item.tasks.map((entry) =>
+                  entry.id === taskId ? { ...entry, is_completed: task.is_completed } : entry,
+                ),
+              }
+            : item,
+        ),
+      );
+      setTaskError(getApiErrorMessage(error, "Не удалось обновить задачу. Попробуйте ещё раз."));
+    } finally {
+      pendingTaskIdRef.current = null;
+      setPendingTaskId(null);
     }
-    await updateDream({ id: dreamId, progress: nextProgress }).unwrap();
+
   };
 
   const formatDeadline = (deadline: string | null) => {
@@ -129,6 +126,7 @@ export const PlanDream: React.FC<PlanDreamProps> = ({
         <S.EmptyPlan>Для этой мечты пока нет плана.</S.EmptyPlan>
       ) : (
         <S.StepsContainer>
+          {taskError && <S.TaskError role="alert">{taskError}</S.TaskError>}
           {stages.map((stage, stageIndex) => {
             const stageCompleted = stage.tasks.filter((task) => task.is_completed).length;
             const stageProgress = stage.tasks.length
@@ -170,7 +168,8 @@ export const PlanDream: React.FC<PlanDreamProps> = ({
                         <S.TaskCheckbox
                           type="checkbox"
                           checked={task.is_completed}
-                          onChange={() => void toggleTask(stage, task.id)}
+                          disabled={pendingTaskId !== null}
+                          onChange={() => void toggleTask(task.id)}
                         />
                         <S.TaskTitle $completed={task.is_completed}>
                           {task.title}

@@ -8,6 +8,7 @@ export interface IUser {
   last_name: string | null;
   avatar_url: string | null;
   subscription_status: string;
+  free_ai_dream_id: string | null;
   ai_requests_count: number;
   created_at: Date;
   updated_at: Date;
@@ -26,6 +27,8 @@ export interface IUserPublicProfile {
   first_name: string | null;
   last_name: string | null;
   avatar_url: string | null;
+  subscription_status: string;
+  free_ai_dream_id: string | null;
   created_at: Date;
   updated_at: Date;
 }
@@ -72,7 +75,8 @@ export class UserModel {
 
   static async findProfileById(id: string): Promise<IUserPublicProfile | undefined> {
     const query = `
-      SELECT id, email, first_name, last_name, avatar_url, created_at, updated_at
+      SELECT id, email, first_name, last_name, avatar_url,
+        subscription_status, free_ai_dream_id, created_at, updated_at
       FROM users
       WHERE id = $1;
     `;
@@ -103,7 +107,8 @@ export class UserModel {
       UPDATE users
       SET ${setters.join(", ")}, updated_at = CURRENT_TIMESTAMP
       WHERE id = $${values.length}
-      RETURNING id, email, first_name, last_name, avatar_url, created_at, updated_at;
+      RETURNING id, email, first_name, last_name, avatar_url,
+        subscription_status, free_ai_dream_id, created_at, updated_at;
     `;
     const result = await pool.query(query, values);
     return result.rows[0];

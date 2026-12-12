@@ -6,6 +6,8 @@ export const GlobalStyles = () => (
   <Global
     styles={css`
       :root {
+        --page-gutter: clamp(12px, 3.2vw, 40px);
+        --page-spacing: clamp(24px, 4vw, 48px);
         --purple: #7c3aed;
         --purple-dark: #6d28d9;
         --violet: #5b21b6;
@@ -44,6 +46,14 @@ export const GlobalStyles = () => (
       }
       button {
         cursor: pointer;
+      }
+
+      @media (max-width: 600px) {
+        input:not([type="checkbox"]):not([type="radio"]),
+        select,
+        textarea {
+          font-size: 16px;
+        }
       }
 
       h1,

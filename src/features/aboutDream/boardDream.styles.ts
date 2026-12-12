@@ -17,7 +17,7 @@ export const DashboardContainer = styled.div`
   max-width: none;
   min-height: calc(100vh - 160px);
   height: 100%;
-  padding: 16px 24px 24px;
+  padding: 16px 0 24px;
   box-sizing: border-box;
   display: flex;
   flex-direction: column;
@@ -72,10 +72,11 @@ export const PageSubtitle = styled.p`
 
 export const BoardFrame = styled.section`
   flex: 1;
+  min-width: 0;
   min-height: 0;
   display: flex;
   flex-direction: column;
-  overflow: hidden;
+  overflow: auto;
   border: 1px solid ${palette.line};
   border-radius: 18px;
   background: ${palette.surface};
@@ -83,6 +84,8 @@ export const BoardFrame = styled.section`
 `;
 
 export const BoardTopline = styled.div`
+  position: sticky;
+  left: 0;
   min-height: 64px;
   box-sizing: border-box;
   padding: 14px 20px;
@@ -103,8 +106,8 @@ export const BoardHint = styled.p`
 export const BoardArea = styled.div`
   position: relative;
   flex: 1;
+  min-width: 1000px;
   min-height: 520px;
-  overflow: auto;
   isolation: isolate;
   background-color: #fbfbfe;
   background-image: radial-gradient(#dde0eb 1px, transparent 1px);
@@ -117,6 +120,7 @@ export const DraggableCard = styled.div<{
   shape: ShapeType;
 }>`
   position: absolute;
+  touch-action: none;
   box-sizing: border-box;
   display: flex;
   flex-direction: column;
@@ -224,6 +228,13 @@ export const SidePanel = styled.aside`
   flex-direction: column;
   gap: 8px;
   padding-top: 4px;
+
+  @media (max-width: 900px) {
+    width: 100%;
+    flex-direction: row;
+    flex-wrap: wrap;
+    order: -1;
+  }
 `;
 
 export const SidePanelTitle = styled.div`
@@ -233,6 +244,10 @@ export const SidePanelTitle = styled.div`
   color: #888;
   text-transform: uppercase;
   margin-bottom: 2px;
+
+  @media (max-width: 900px) {
+    flex-basis: 100%;
+  }
 `;
 
 export const SideBtn = styled.button`
@@ -290,6 +305,10 @@ export const MainContent = styled.div`
   width: 100%;
   flex: 1;
   min-height: 0;
+
+  @media (max-width: 900px) {
+    flex-direction: column;
+  }
 `;
 
 export const ResizeHandle = styled.div`

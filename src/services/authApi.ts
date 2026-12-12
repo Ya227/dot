@@ -1,4 +1,6 @@
-import { createApi, fetchBaseQuery } from "@reduxjs/toolkit/query/react";
+import { createApi } from "@reduxjs/toolkit/query/react";
+
+import { baseQueryWithReauth } from "./baseQueryWithReauth";
 
 export interface User {
   id: string;
@@ -6,6 +8,8 @@ export interface User {
   first_name?: string | null;
   last_name?: string | null;
   avatar_url?: string | null;
+  subscription_status?: string;
+  free_ai_dream_id?: string | null;
   created_at?: string;
 }
 
@@ -43,28 +47,11 @@ export interface ChangePasswordInput {
   new_password: string;
 }
 
-// --- работа с токеном: тот же ключ, что читает dreamsApi ---
-export const getAccessToken = (): string | null =>
-  typeof window === "undefined"
-    ? null
-    : window.localStorage.getItem("dot.accessToken");
-
-export const setAccessToken = (token: string) =>
-  window.localStorage.setItem("dot.accessToken", token);
-
-export const clearAccessToken = () =>
-  window.localStorage.removeItem("dot.accessToken");
+export { clearAccessToken, getAccessToken, setAccessToken } from "./tokenStorage";
 
 export const authApi = createApi({
   reducerPath: "authApi",
-  baseQuery: fetchBaseQuery({
-    baseUrl: "http://localhost:3001/api/",
-    prepareHeaders: (headers) => {
-      const token = getAccessToken();
-      if (token) headers.set("Authorization", `Bearer ${token}`);
-      return headers;
-    },
-  }),
+  baseQuery: baseQueryWithReauth,
   tagTypes: ["Me"],
   endpoints: (builder) => ({
     register: builder.mutation<AuthResponse, RegisterInput>({

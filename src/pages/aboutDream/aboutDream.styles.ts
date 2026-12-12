@@ -9,7 +9,7 @@ export const DreamPage = styled.div`
 export const DreamHeader = styled.header`
   background: var(--page);
   border-bottom: 1px solid var(--border);
-  padding: 1.5rem 2rem 0 2rem;
+  padding: 1.5rem var(--page-gutter) 0;
 `;
 
 export const DreamHeaderContainer = styled.div`
@@ -25,6 +25,9 @@ export const DreamHeaderContainer = styled.div`
 export const DreamHeaderInfo = styled.div`
   display: flex;
   flex-direction: column;
+  flex: 1 1 320px;
+  min-width: 0;
+  overflow-wrap: anywhere;
 `;
 
 export const DreamHeaderSubtitle = styled.span`
@@ -43,11 +46,19 @@ export const DreamHeaderTitle = styled.h1`
   color: var(--violet);
 `;
 
+export const DreamHeaderDescription = styled.p`
+  font-size: 0.9375rem;
+  font-weight: 400;
+  color: var(--body);
+  margin: 0.375rem 0 0;
+  line-height: 1.4;
+`;
+
 export const DreamHeaderProgressBlock = styled.div`
   display: flex;
   align-items: center;
   gap: 1rem;
-  min-width: 280px;
+  width: min(100%, 320px);
 `;
 
 export const DreamHeaderBarBg = styled.div`
@@ -69,6 +80,7 @@ export const DreamHeaderBarFill = styled.div<{ width?: string }>`
 
 export const DreamHeaderProgressText = styled.div`
   text-align: right;
+  flex-shrink: 0;
 `;
 
 export const DreamHeaderPercentage = styled.span`
@@ -90,6 +102,13 @@ export const DreamHeaderNavWrapper = styled.div`
   display: flex;
   justify-content: space-between;
   align-items: flex-end;
+  gap: 12px;
+
+  @media (max-width: 600px) {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+  }
 `;
 
 export const PlanActionButton = styled.button`
@@ -102,6 +121,10 @@ export const PlanActionButton = styled.button`
   font-weight: 700;
   cursor: pointer;
 
+  @media (max-width: 600px) {
+    align-self: flex-end;
+  }
+
   &:hover {
     background: var(--lavender);
   }
@@ -110,6 +133,14 @@ export const PlanActionButton = styled.button`
 export const DreamTabs = styled.nav`
   display: flex;
   gap: 0.25rem;
+
+  @media (max-width: 600px) {
+    & > button {
+      flex: 1;
+      min-width: 0;
+      padding-inline: 4px;
+    }
+  }
 `;
 
 export const DreamTabsBtn = styled.button<{ isActive?: boolean }>`
@@ -140,8 +171,8 @@ export const DreamTabsBtn = styled.button<{ isActive?: boolean }>`
 
 export const DreamContent = styled.main`
   max-width: 1200px;
-  margin: 2.5rem auto;
-  padding: 0 1rem;
+  margin: var(--page-spacing) auto;
+  padding: 0 var(--page-gutter);
 `;
 
 export const BlankTab = styled.div`

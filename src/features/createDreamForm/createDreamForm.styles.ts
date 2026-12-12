@@ -16,7 +16,7 @@ export const FormContainer = styled.div`
   background: linear-gradient(135deg, #5b21b6 0%, #7749c1 100%);
   border: 1px solid rgba(255, 255, 255, 0.2);
   border-radius: 24px;
-  padding: 32px;
+  padding: clamp(16px, 4vw, 32px);
   max-width: 640px;
   width: 100%;
   margin: 0 auto;
@@ -98,6 +98,28 @@ export const Input = styled.input<{ hasError?: boolean }>`
     border-color: ${(props) => (props.hasError ? "#f87171" : "#ffffff")};
     background: #733dd0;
     box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.15);
+  }
+`;
+
+export const StatusSelect = styled.select`
+  width: 100%;
+  padding: 12px 16px;
+  border: 1px solid rgba(255, 255, 255, 0.4);
+  border-radius: 12px;
+  background: #6d3abd;
+  color: #ffffff;
+  font-size: 14px;
+  outline: none;
+
+  &:focus {
+    border-color: #ffffff;
+    background: #733dd0;
+    box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.15);
+  }
+
+  option {
+    background: #6d3abd;
+    color: #ffffff;
   }
 `;
 
