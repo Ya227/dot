@@ -50,6 +50,7 @@ interface DashboardDreamProps {
 export const DashboardDream: React.FC<DashboardDreamProps> = ({ dreamId }) => {
   const [activeSettingsId, setActiveSettingsId] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<"color" | "bgColor" | "shape">("color");
+  const [zoom, setZoom] = useState(100);
   const initialItems: BoardItem[] = [
     {
       id: "i1",
@@ -137,12 +138,13 @@ export const DashboardDream: React.FC<DashboardDreamProps> = ({ dreamId }) => {
 
     const item = defaults[type];
     const board = boardRef.current;
+    const boardWidth = (board?.getBoundingClientRect().width || 1200) / (zoom / 100);
     const offset = items.length * 18;
     const newItem: BoardItem = {
       id: createId(),
       type,
       ...item,
-      x: Math.max(16, Math.min(80 + offset, (board?.clientWidth || 1200) - 260)),
+      x: Math.max(16, Math.min(80 + offset, boardWidth - 260)),
       y: 80 + offset,
       width: type === "photo" ? 280 : 250,
       height: type === "sticker" ? 190 : 165,
@@ -167,13 +169,14 @@ export const DashboardDream: React.FC<DashboardDreamProps> = ({ dreamId }) => {
     reader.onload = () => {
       if (typeof reader.result !== "string") return;
       const board = boardRef.current;
+      const boardWidth = (board?.getBoundingClientRect().width || 1200) / (zoom / 100);
       setItems((prev) => [
         ...prev,
         {
           id: createId(),
           type: "photo",
           content: reader.result as string,
-          x: Math.max(16, Math.min(120, (board?.clientWidth || 1200) - 280)),
+          x: Math.max(16, Math.min(120, boardWidth - 280)),
           y: 120,
           width: 280,
           height: 220,
@@ -199,8 +202,8 @@ export const DashboardDream: React.FC<DashboardDreamProps> = ({ dreamId }) => {
     e.currentTarget.setPointerCapture(e.pointerId);
     setDraggingId(id);
     setDragOffset({
-      x: e.clientX - boardRect.left - item.x,
-      y: e.clientY - boardRect.top - item.y,
+      x: (e.clientX - boardRect.left) / (zoom / 100) - item.x,
+      y: (e.clientY - boardRect.top) / (zoom / 100) - item.y,
     });
   };
 
@@ -223,8 +226,8 @@ export const DashboardDream: React.FC<DashboardDreamProps> = ({ dreamId }) => {
   const handlePointerMove = useCallback(
     (e: React.PointerEvent) => {
       if (resizingId && boardRef.current) {
-        const dx = e.clientX - resizeStart.x;
-        const dy = e.clientY - resizeStart.y;
+        const dx = (e.clientX - resizeStart.x) / (zoom / 100);
+        const dy = (e.clientY - resizeStart.y) / (zoom / 100);
         const newW = Math.max(80, resizeStart.w + dx);
         const newH = Math.max(40, resizeStart.h + dy);
         setItems((prev) =>
@@ -238,14 +241,20 @@ export const DashboardDream: React.FC<DashboardDreamProps> = ({ dreamId }) => {
       const currentItem = items.find((item) => item.id === draggingId);
       if (!currentItem) return;
 
-      const maxX = Math.max(0, boardRect.width - currentItem.width);
-      const maxY = Math.max(0, boardRect.height - currentItem.height);
-      const x = Math.max(0, Math.min(e.clientX - boardRect.left - dragOffset.x, maxX));
-      const y = Math.max(0, Math.min(e.clientY - boardRect.top - dragOffset.y, maxY));
+      const maxX = Math.max(0, boardRect.width / (zoom / 100) - currentItem.width);
+      const maxY = Math.max(0, boardRect.height / (zoom / 100) - currentItem.height);
+      const x = Math.max(
+        0,
+        Math.min((e.clientX - boardRect.left) / (zoom / 100) - dragOffset.x, maxX),
+      );
+      const y = Math.max(
+        0,
+        Math.min((e.clientY - boardRect.top) / (zoom / 100) - dragOffset.y, maxY),
+      );
 
       setItems((prev) => prev.map((item) => (item.id === draggingId ? { ...item, x, y } : item)));
     },
-    [draggingId, dragOffset, resizingId, resizeStart, items],
+    [draggingId, dragOffset, resizingId, resizeStart, items, zoom],
   );
 
   const handlePointerEnd = () => {
@@ -294,10 +303,30 @@ export const DashboardDream: React.FC<DashboardDreamProps> = ({ dreamId }) => {
             <div>
               <S.BoardHint>Создавайте и меняйте карточки по своему желанию</S.BoardHint>
             </div>
+            <S.ZoomControls aria-label="Масштаб доски">
+              <S.ZoomButton
+                type="button"
+                onClick={() => setZoom((current) => Math.max(75, current - 25))}
+                disabled={zoom === 75}
+                aria-label="Уменьшить масштаб"
+              >
+                −
+              </S.ZoomButton>
+              <S.ZoomValue aria-live="polite">{zoom}%</S.ZoomValue>
+              <S.ZoomButton
+                type="button"
+                onClick={() => setZoom((current) => Math.min(150, current + 25))}
+                disabled={zoom === 150}
+                aria-label="Увеличить масштаб"
+              >
+                +
+              </S.ZoomButton>
+            </S.ZoomControls>
           </S.BoardTopline>
 
           <S.BoardArea
             ref={boardRef}
+            style={{ zoom: zoom / 100 }}
             onPointerMove={handlePointerMove}
             onPointerUp={handlePointerEnd}
             onPointerCancel={handlePointerEnd}

@@ -103,6 +103,39 @@ export const BoardHint = styled.p`
   font-size: 15px;
 `;
 
+export const ZoomControls = styled.div`
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+`;
+
+export const ZoomButton = styled.button`
+  width: 30px;
+  height: 30px;
+  display: grid;
+  place-items: center;
+  border: 1px solid ${palette.line};
+  border-radius: 8px;
+  background: ${palette.surface};
+  color: ${palette.ink};
+  font-size: 18px;
+  line-height: 1;
+  cursor: pointer;
+  &:disabled {
+    opacity: 0.45;
+    cursor: default;
+  }
+`;
+
+export const ZoomValue = styled.span`
+  min-width: 42px;
+  color: ${palette.muted};
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+`;
+
 export const BoardArea = styled.div`
   position: relative;
   flex: 1;
