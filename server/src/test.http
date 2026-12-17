@@ -117,7 +117,7 @@ Authorization: Bearer {{token}}
 Content-Type: application/json
 
 {
-  "frequency": "weekly",
+  "frequency": "daily",
   "is_active": true
 }
 

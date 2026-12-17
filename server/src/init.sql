@@ -96,3 +96,56 @@ CREATE TABLE IF NOT EXISTS habits (
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
+
+CREATE TABLE IF NOT EXISTS habit_completions (
+    habit_id UUID NOT NULL REFERENCES habits(id) ON DELETE CASCADE,
+    completed_on DATE NOT NULL,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT habit_completions_habit_date_unique UNIQUE (habit_id, completed_on)
+);
+
+CREATE INDEX IF NOT EXISTS idx_habit_completions_completed_on
+    ON habit_completions (completed_on, habit_id);
+
+-- История активности. В habits даты создания и изменения хранятся в UTC.
+CREATE TABLE IF NOT EXISTS habit_activity_periods (
+    habit_id UUID NOT NULL REFERENCES habits(id) ON DELETE CASCADE,
+    started_at TIMESTAMPTZ NOT NULL,
+    ended_at TIMESTAMPTZ,
+    CHECK (ended_at IS NULL OR ended_at >= started_at)
+);
+
+CREATE UNIQUE INDEX IF NOT EXISTS habit_one_open_period
+    ON habit_activity_periods (habit_id) WHERE ended_at IS NULL;
+CREATE INDEX IF NOT EXISTS habit_periods_by_start
+    ON habit_activity_periods (habit_id, started_at);
+
+CREATE OR REPLACE FUNCTION record_habit_activity_period() RETURNS trigger
+LANGUAGE plpgsql AS $$
+BEGIN
+    IF TG_OP = 'UPDATE' AND OLD.is_active IS NOT DISTINCT FROM NEW.is_active THEN
+        RETURN NEW;
+    END IF;
+    IF NEW.is_active THEN
+        INSERT INTO habit_activity_periods (habit_id, started_at)
+        VALUES (NEW.id, CASE WHEN TG_OP = 'INSERT'
+            THEN COALESCE(NEW.created_at AT TIME ZONE 'UTC', clock_timestamp())
+            ELSE clock_timestamp() END);
+    ELSE
+        UPDATE habit_activity_periods SET ended_at = clock_timestamp()
+        WHERE habit_id = NEW.id AND ended_at IS NULL;
+    END IF;
+    RETURN NEW;
+END;
+$$;
+
+CREATE OR REPLACE TRIGGER track_habit_activity
+AFTER INSERT OR UPDATE OF is_active ON habits
+FOR EACH ROW EXECUTE FUNCTION record_habit_activity_period();
+
+INSERT INTO habit_activity_periods (habit_id, started_at, ended_at)
+SELECT h.id, h.created_at AT TIME ZONE 'UTC',
+       CASE WHEN NOT h.is_active THEN h.updated_at AT TIME ZONE 'UTC' END
+FROM habits h
+WHERE NOT EXISTS (SELECT 1 FROM habit_activity_periods p WHERE p.habit_id = h.id)
+ON CONFLICT DO NOTHING;
