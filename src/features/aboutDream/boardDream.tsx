@@ -23,6 +23,12 @@ const createId = () =>
     ? crypto.randomUUID()
     : `item_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
 
+const MIN_ZOOM = 25;
+const MAX_ZOOM = 200;
+const ZOOM_STEP = 25;
+const BOARD_WIDTH = 1800;
+const BOARD_HEIGHT = 1100;
+
 const SHAPE_OPTIONS: ShapeType[] = ["rectangle", "circle", "triangle", "star", "pentagon", "none"];
 
 const COLOR_PRESETS = [
@@ -306,8 +312,8 @@ export const DashboardDream: React.FC<DashboardDreamProps> = ({ dreamId }) => {
             <S.ZoomControls aria-label="Масштаб доски">
               <S.ZoomButton
                 type="button"
-                onClick={() => setZoom((current) => Math.max(75, current - 25))}
-                disabled={zoom === 75}
+                onClick={() => setZoom((current) => Math.max(MIN_ZOOM, current - ZOOM_STEP))}
+                disabled={zoom === MIN_ZOOM}
                 aria-label="Уменьшить масштаб"
               >
                 −
@@ -315,8 +321,8 @@ export const DashboardDream: React.FC<DashboardDreamProps> = ({ dreamId }) => {
               <S.ZoomValue aria-live="polite">{zoom}%</S.ZoomValue>
               <S.ZoomButton
                 type="button"
-                onClick={() => setZoom((current) => Math.min(150, current + 25))}
-                disabled={zoom === 150}
+                onClick={() => setZoom((current) => Math.min(MAX_ZOOM, current + ZOOM_STEP))}
+                disabled={zoom === MAX_ZOOM}
                 aria-label="Увеличить масштаб"
               >
                 +
@@ -326,7 +332,12 @@ export const DashboardDream: React.FC<DashboardDreamProps> = ({ dreamId }) => {
 
           <S.BoardArea
             ref={boardRef}
-            style={{ zoom: zoom / 100 }}
+            style={{
+              zoom: zoom / 100,
+              width: BOARD_WIDTH,
+              height: BOARD_HEIGHT,
+              flex: "none",
+            }}
             onPointerMove={handlePointerMove}
             onPointerUp={handlePointerEnd}
             onPointerCancel={handlePointerEnd}
