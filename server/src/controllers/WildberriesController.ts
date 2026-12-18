@@ -34,24 +34,7 @@ export class WildberriesController {
 
     let browser: Awaited<ReturnType<typeof chromium.launch>> | undefined;
     try {
-      try {
-        browser = await chromium.launch({
-          channel: "chrome",
-          headless: false,
-          args: [
-            "--disable-blink-features=AutomationControlled",
-            "--window-position=-32000,-32000",
-          ],
-        });
-      } catch {
-        browser = await chromium.launch({
-          headless: false,
-          args: [
-            "--disable-blink-features=AutomationControlled",
-            "--window-position=-32000,-32000",
-          ],
-        });
-      }
+      browser = await chromium.launch({ headless: true });
 
       const context = await browser.newContext({
         locale: "ru-RU",
@@ -124,6 +107,18 @@ export class WildberriesController {
           throw err;
         }
       }
+
+      const [title, productLinks, productCards] = await Promise.all([
+        page.title().catch(() => null),
+        page.locator("a[href*='/detail.aspx']").count().catch(() => null),
+        page.locator(".product-card").count().catch(() => null),
+      ]);
+      console.info("Wildberries: результат поиска", {
+        title,
+        productLinks,
+        productCards,
+        extracted: products.length,
+      });
 
       res.json({ products });
     } catch (error) {
