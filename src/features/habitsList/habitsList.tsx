@@ -6,10 +6,8 @@ export interface HabitItem {
   id: string;
   title: string;
   completedCount: number;
-  /** Заглушка связи привычки с мечтой */
   dreamId: string | null;
   dreamTitle?: string;
-  /** Заглушка фото мечты слева */
   dreamImageUrl?: string | null;
   /** 7 булевых значений: Пн, Вт, Ср, Чт, Пт, Сб, Вс */
   weekDays: boolean[];
@@ -18,48 +16,12 @@ export interface HabitItem {
 interface HabitsListProps {
   habits?: HabitItem[];
   onToggleDay?: (habitId: string, dayIndex: number, nextCompleted: boolean) => void;
+  onDeleteHabit?: (habit: HabitItem) => void;
+  deletingHabitId?: string;
+  pendingDayKey?: string;
 }
 
 const WEEK_DAY_LABELS = ["Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс"];
-
-export const MOCK_HABITS: HabitItem[] = [
-  {
-    id: "habit-1",
-    title: "Читать 20 минут",
-    completedCount: 12,
-    dreamId: "dream-stub-1",
-    dreamTitle: "Мечта #1 (заглушка)",
-    dreamImageUrl: null,
-    weekDays: [true, true, true, true, true, false, false],
-  },
-  {
-    id: "habit-2",
-    title: "Утренняя йога",
-    completedCount: 8,
-    dreamId: "dream-stub-2",
-    dreamTitle: "Мечта #2 (заглушка)",
-    dreamImageUrl: null,
-    weekDays: [true, true, false, true, true, true, false],
-  },
-  {
-    id: "habit-3",
-    title: "Практика благодарности",
-    completedCount: 21,
-    dreamId: "dream-stub-1",
-    dreamTitle: "Мечта #1 (заглушка)",
-    dreamImageUrl: null,
-    weekDays: [true, true, true, true, true, true, false],
-  },
-  {
-    id: "habit-4",
-    title: "15 минут для мечты",
-    completedCount: 5,
-    dreamId: "dream-stub-3",
-    dreamTitle: "Котокафе (заглушка)",
-    dreamImageUrl: null,
-    weekDays: [false, true, true, true, false, true, false],
-  },
-];
 
 const getCompletionText = (count: number): string => {
   const safeCount = Math.max(0, Math.floor(count));
@@ -96,7 +58,13 @@ const DreamPlaceholderIcon: React.FC = () => (
   </svg>
 );
 
-export const HabitsList: React.FC<HabitsListProps> = ({ habits = MOCK_HABITS, onToggleDay }) => {
+export const HabitsList: React.FC<HabitsListProps> = ({
+  habits = [],
+  onToggleDay,
+  onDeleteHabit,
+  deletingHabitId,
+  pendingDayKey,
+}) => {
   const [localHabits, setLocalHabits] = useState<HabitItem[]>(habits);
 
   const items = onToggleDay ? habits : localHabits;
@@ -159,11 +127,42 @@ export const HabitsList: React.FC<HabitsListProps> = ({ habits = MOCK_HABITS, on
                 <S.HabitTitleRow>
                   <S.HabitTitle>{habit.title}</S.HabitTitle>
                   {habit.dreamTitle && (
-                    <S.DreamTag title={habit.dreamTitle}>{habit.dreamTitle}</S.DreamTag>
+                    <S.DreamTag title={habit.dreamTitle}>
+                      <S.DreamTagText>{habit.dreamTitle}</S.DreamTagText>
+                    </S.DreamTag>
                   )}
                 </S.HabitTitleRow>
                 <S.CompletionText>{getCompletionText(habit.completedCount)}</S.CompletionText>
               </S.HabitTextGroup>
+              {onDeleteHabit && (
+                <S.DeleteHabitButton
+                  type="button"
+                  title={`Удалить привычку «${habit.title}»`}
+                  aria-label={`Удалить привычку «${habit.title}»`}
+                  disabled={deletingHabitId === habit.id}
+                  onClick={() => onDeleteHabit(habit)}
+                >
+                    {deletingHabitId === habit.id ? (
+                      <S.DeleteSpinner />
+                    ) : (
+                      <svg
+                        width="14"
+                        height="14"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="2"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        aria-hidden="true"
+                      >
+                        <polyline points="3 6 5 6 21 6" />
+                        <path d="M19 6l-1 14H6L5 6" />
+                        <path d="M9 6V3h6v3" />
+                      </svg>
+                    )}
+                </S.DeleteHabitButton>
+              )}
             </S.HabitInfo>
 
             {WEEK_DAY_LABELS.map((dayLabel, dayIndex) => {
@@ -178,9 +177,16 @@ export const HabitsList: React.FC<HabitsListProps> = ({ habits = MOCK_HABITS, on
                       completed ? "выполнено" : "не выполнено"
                     }`}
                     aria-pressed={completed}
+                    disabled={pendingDayKey === `${habit.id}:${dayIndex}`}
                     onClick={() => handleDayClick(habit.id, dayIndex)}
                   >
-                    {completed ? "✓" : dayLabel}
+                      {pendingDayKey === `${habit.id}:${dayIndex}` ? (
+                        <S.SmallSpinner />
+                      ) : completed ? (
+                        "✓"
+                      ) : (
+                        dayLabel
+                      )}
                   </S.DayToggleButton>
                 </S.DayCell>
               );
@@ -189,6 +195,51 @@ export const HabitsList: React.FC<HabitsListProps> = ({ habits = MOCK_HABITS, on
         ))}
       </S.TableGrid>
     </S.CardContainer>
+  );
+};
+
+export interface HabitDeleteDialogProps {
+  habit: HabitItem | null;
+  isDeleting: boolean;
+  onConfirm: () => void;
+  onCancel: () => void;
+}
+
+export const HabitDeleteDialog: React.FC<HabitDeleteDialogProps> = ({
+  habit,
+  isDeleting,
+  onConfirm,
+  onCancel,
+}) => {
+  if (!habit) return null;
+
+  return (
+    <S.ConfirmBackdrop
+      role="presentation"
+      onMouseDown={(event) => {
+        if (event.target === event.currentTarget && !isDeleting) onCancel();
+      }}
+    >
+      <S.ConfirmDialog role="alertdialog" aria-modal="true" aria-labelledby="delete-habit-title">
+        <S.ConfirmTitle id="delete-habit-title">dot уточняет</S.ConfirmTitle>
+        <S.ConfirmText>Хотите удалить привычку «{habit.title}»?</S.ConfirmText>
+        <S.ConfirmActions>
+          <S.ConfirmCancelButton type="button" onClick={onCancel} disabled={isDeleting}>
+            Нет
+          </S.ConfirmCancelButton>
+          <S.ConfirmDeleteButton type="button" onClick={onConfirm} disabled={isDeleting}>
+            {isDeleting ? (
+              <>
+                <S.DeleteSpinner />
+                Удаление...
+              </>
+            ) : (
+              "Да"
+            )}
+          </S.ConfirmDeleteButton>
+        </S.ConfirmActions>
+      </S.ConfirmDialog>
+    </S.ConfirmBackdrop>
   );
 };
 

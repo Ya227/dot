@@ -10,6 +10,8 @@ export const BannerContainer = styled.section`
   @media (max-width: 768px) {
     flex-direction: column;
     align-items: flex-start;
+    gap: 16px;
+    margin-bottom: 24px;
   }
 `;
 
@@ -26,6 +28,10 @@ export const Title = styled.h1`
   font-weight: 800;
   line-height: 1.2;
   letter-spacing: -0.035em;
+
+  @media (max-width: 600px) {
+    font-size: clamp(28px, 8vw, 34px);
+  }
 `;
 
 export const Subtitle = styled.p`
@@ -54,6 +60,12 @@ export const NewHabitButton = styled.button`
     background-color 0.2s ease,
     transform 0.15s ease,
     box-shadow 0.2s ease;
+
+  @media (max-width: 600px) {
+    width: 100%;
+    min-height: 48px;
+    padding: 12px 16px;
+  }
 
   &:hover {
     background-color: var(--purple-dark);
