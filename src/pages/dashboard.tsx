@@ -1,5 +1,6 @@
 import React, { useState } from "react";
 
+import { keyframes } from "@emotion/react";
 import styled from "@emotion/styled";
 import { useNavigate } from "react-router-dom";
 
@@ -87,6 +88,91 @@ const ModalCloseButton = styled.button`
   cursor: pointer;
 `;
 
+const spin = keyframes`
+  to {
+    transform: rotate(360deg);
+  }
+`;
+
+const ConfirmBackdrop = styled.div`
+  position: fixed;
+  inset: 0;
+  z-index: 1100;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--page-gutter);
+  background: rgba(17, 24, 39, 0.48);
+  backdrop-filter: blur(2px);
+`;
+
+const ConfirmDialog = styled.div`
+  width: min(480px, 100%);
+  padding: 28px;
+  border: 1px solid var(--border);
+  border-radius: 20px;
+  background: var(--page);
+  box-shadow: 0 20px 50px rgba(91, 33, 182, 0.22);
+`;
+
+const ConfirmTitle = styled.h2`
+  margin: 0 0 10px;
+  color: var(--ink);
+  font-size: 1.12rem;
+  font-weight: 700;
+`;
+
+const ConfirmText = styled.p`
+  margin: 0 0 24px;
+  color: var(--body);
+  line-height: 1.5;
+`;
+
+const ConfirmActions = styled.div`
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+`;
+
+const ConfirmCancelButton = styled.button`
+  padding: 10px 16px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--page);
+  color: var(--ink);
+  font-weight: 600;
+  cursor: pointer;
+`;
+
+const ConfirmDeleteButton = styled.button`
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-width: 96px;
+  padding: 10px 16px;
+  border: none;
+  border-radius: 10px;
+  background: var(--purple);
+  color: #ffffff;
+  font-weight: 700;
+  cursor: pointer;
+
+  &:disabled {
+    cursor: wait;
+    opacity: 0.75;
+  }
+`;
+
+const ConfirmSpinner = styled.span`
+  width: 14px;
+  height: 14px;
+  border: 2px solid rgba(255, 255, 255, 0.55);
+  border-top-color: #ffffff;
+  border-radius: 50%;
+  animation: ${spin} 0.7s linear infinite;
+`;
+
 const formatTargetDate = (targetDate: string | null): string => {
   if (!targetDate) {
     return "Дата не указана";
@@ -119,18 +205,22 @@ function Dashboard() {
   const username = user?.first_name?.trim() || user?.email.split("@")[0] || "пользователь";
   const [deleteDream] = useDeleteDreamMutation();
   const [editingDream, setEditingDream] = useState<Dream | null>(null);
+  const [dreamToDelete, setDreamToDelete] = useState<Dream | null>(null);
+  const [deletingDreamId, setDeletingDreamId] = useState("");
   const [actionError, setActionError] = useState("");
 
-  const handleDeleteDream = async (dream: Dream) => {
-    if (!window.confirm(`Удалить мечту «${dream.title}»?`)) {
-      return;
-    }
-
+  const confirmDeleteDream = async () => {
+    if (!dreamToDelete) return;
+    const dream = dreamToDelete;
     setActionError("");
+    setDeletingDreamId(dream.id);
     try {
       await deleteDream(dream.id).unwrap();
+      setDreamToDelete(null);
     } catch (deleteError) {
       setActionError(getApiErrorMessage(deleteError, "Не удалось удалить мечту"));
+    } finally {
+      setDeletingDreamId("");
     }
   };
 
@@ -164,7 +254,8 @@ function Dashboard() {
                   status={dream.dream_status}
                   onContinueChat={() => navigate(`/aboutDream/${dream.id}`)}
                   onEdit={() => setEditingDream(dream)}
-                  onDelete={() => void handleDeleteDream(dream)}
+                  onDelete={() => setDreamToDelete(dream)}
+                  isDeleting={deletingDreamId === dream.id}
                 />
               ))
             )}
@@ -201,6 +292,47 @@ function Dashboard() {
             />
           </ModalDialog>
         </ModalBackdrop>
+      )}
+      {dreamToDelete && (
+        <ConfirmBackdrop
+          role="presentation"
+          onMouseDown={(event) => {
+            if (
+              event.target === event.currentTarget &&
+              deletingDreamId === ""
+            ) {
+              setDreamToDelete(null);
+            }
+          }}
+        >
+          <ConfirmDialog role="alertdialog" aria-modal="true" aria-labelledby="delete-dream-title">
+            <ConfirmTitle id="delete-dream-title">dot уточняет</ConfirmTitle>
+            <ConfirmText>Хотите удалить мечту «{dreamToDelete.title}»?</ConfirmText>
+            <ConfirmActions>
+              <ConfirmCancelButton
+                type="button"
+                disabled={Boolean(deletingDreamId)}
+                onClick={() => setDreamToDelete(null)}
+              >
+                Нет
+              </ConfirmCancelButton>
+              <ConfirmDeleteButton
+                type="button"
+                disabled={Boolean(deletingDreamId)}
+                onClick={() => void confirmDeleteDream()}
+              >
+                {deletingDreamId ? (
+                  <>
+                    <ConfirmSpinner />
+                    Удаление...
+                  </>
+                ) : (
+                  "Да"
+                )}
+              </ConfirmDeleteButton>
+            </ConfirmActions>
+          </ConfirmDialog>
+        </ConfirmBackdrop>
       )}
     </PageContainer>
   );

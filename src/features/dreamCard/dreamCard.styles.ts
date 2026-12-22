@@ -1,4 +1,11 @@
+import { keyframes } from "@emotion/react";
 import styled from "@emotion/styled";
+
+const spin = keyframes`
+  to {
+    transform: rotate(360deg);
+  }
+`;
 
 export const CardContainer = styled.article`
   background: var(--page);
@@ -158,10 +165,34 @@ export const ChatButton = styled(EditButton)`
 `;
 
 export const DeleteButton = styled(EditButton)`
-  border-color: #dc2626;
-  color: #b91c1c;
+  width: 32px;
+  height: 32px;
+  margin-left: auto;
+  padding: 0;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  color: #9ca3af;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
 
   &:hover {
-    background: #fef2f2;
+    background: #f3f4f6;
+    color: #b91c1c;
   }
+
+  &:disabled {
+    cursor: wait;
+    opacity: 0.75;
+  }
+`;
+
+export const DeleteSpinner = styled.span`
+  width: 14px;
+  height: 14px;
+  border: 2px solid #d1d5db;
+  border-top-color: #6b7280;
+  border-radius: 50%;
+  animation: ${spin} 0.7s linear infinite;
 `;
