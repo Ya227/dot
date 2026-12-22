@@ -1,3 +1,5 @@
+/** @jest-environment node */
+
 const { afterEach, beforeEach, describe, expect, it } = require("@jest/globals");
 
 jest.mock("../../src/services/tokenStorage", () => ({
