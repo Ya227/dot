@@ -112,7 +112,7 @@ export const WeekProgress: React.FC<WeekProgressProps> = ({
     completedStepsText ??
     (isLoading
       ? "Загружаем активность..."
-      : `${completedCount} ${getDaysText(completedCount ?? 0)} из 7`);
+      : `${completedCount} ${getDaysText(completedCount ?? 0)} из 7 дней`);
 
   useEffect(() => {
     if (!isMobileOpen) return;
