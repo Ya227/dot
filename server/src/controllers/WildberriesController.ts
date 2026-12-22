@@ -45,7 +45,15 @@ export class WildberriesController {
 
       const searchUrl = buildWildberriesSearchUrl(query);
 
-      await page.goto(searchUrl, { waitUntil: "domcontentloaded", timeout: 25000 });
+      const response = await page.goto(searchUrl, {
+        waitUntil: "domcontentloaded",
+        timeout: 25000,
+      });
+      if (response?.status() === 498) {
+        console.warn("Wildberries ограничил автоматический поиск (HTTP 498)");
+        res.status(503).json({ error: "Wildberries временно ограничил поиск товаров" });
+        return;
+      }
       await page.waitForLoadState("networkidle", { timeout: 10000 }).catch(() => {});
 
       const extractProducts = async (): Promise<ScrapedProduct[]> => {
@@ -110,8 +118,14 @@ export class WildberriesController {
 
       const [title, productLinks, productCards] = await Promise.all([
         page.title().catch(() => null),
-        page.locator("a[href*='/detail.aspx']").count().catch(() => null),
-        page.locator(".product-card").count().catch(() => null),
+        page
+          .locator("a[href*='/detail.aspx']")
+          .count()
+          .catch(() => null),
+        page
+          .locator(".product-card")
+          .count()
+          .catch(() => null),
       ]);
       console.info("Wildberries: результат поиска", {
         title,

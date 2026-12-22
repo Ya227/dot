@@ -149,7 +149,6 @@ export const AboutDream: React.FC = () => {
             key={dreamId}
             dreamId={dreamId}
             dreamTitle={dream.title}
-            hasSavedPlan={dream.stages.length > 0}
             aiLocked={
               user?.subscription_status !== "pro" &&
               Boolean(user?.free_ai_dream_id && user.free_ai_dream_id !== dreamId)

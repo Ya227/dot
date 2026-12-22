@@ -23,6 +23,6 @@ export const getGigaChatConfig = (): GigaChatConfig => {
   return {
     authKey,
     scope: process.env.GIGACHAT_SCOPE?.trim() || "GIGACHAT_API_PERS",
-    model: process.env.GIGACHAT_MODEL?.trim() || "GigaChat-2-Pro",
+    model: process.env.GIGACHAT_MODEL?.trim() || "GigaChat-3-Ultra",
   };
 };

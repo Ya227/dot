@@ -34,14 +34,16 @@ export class GigaChatPlanProvider implements PlanGenerationProvider {
     private readonly fetchFunction: FetchFunction = fetch,
   ) {}
 
-  async generatePlan(dream: PlanDreamContext): Promise<PlanDraft> {
+  async generatePlan(dream: PlanDreamContext, instruction?: string): Promise<PlanDraft> {
     const context = {
       today: new Date().toISOString().slice(0, 10),
       dream: dreamSummary(dream),
+      ...(instruction ? { user_instruction: instruction } : {}),
     };
     const userMessage = [
       `Составь план именно для этой мечты: ${JSON.stringify(dream.title)}.`,
       "Не заменяй её другой целью. Данные:",
+      ...(instruction ? ["Учти пожелания пользователя к плану из поля user_instruction."] : []),
       JSON.stringify(context),
     ].join("\n");
 
