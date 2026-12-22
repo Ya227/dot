@@ -1,89 +1,96 @@
-const assert = require("node:assert/strict");
-const { describe, it } = require("@jest/globals");
+const { beforeEach, describe, expect, it } = require("@jest/globals");
+
+jest.mock("../../server/src/models/database", () => ({
+  __esModule: true,
+  default: { connect: jest.fn() },
+}));
 
 const pool = require("../../server/src/models/database").default;
 const { PlanTaskModel } = require("../../server/src/models/PlanTask");
 
-const USER_ID = "00000000-0000-4000-8000-000000000401";
-const DREAM_ID = "00000000-0000-4000-8000-000000000402";
-const STAGE_ID = "00000000-0000-4000-8000-000000000403";
-const FIRST_TASK_ID = "00000000-0000-4000-8000-000000000404";
-const SECOND_TASK_ID = "00000000-0000-4000-8000-000000000405";
+const userId = "00000000-0000-4000-8000-000000000401";
+const dreamId = "00000000-0000-4000-8000-000000000402";
+const stageId = "00000000-0000-4000-8000-000000000403";
+const taskId = "00000000-0000-4000-8000-000000000404";
 
-describe("Plan task completion progress", () => {
-  it("updates task, stage, and dream progress in one transaction", async () => {
-    const state = {
-      tasks: new Map([
-        [FIRST_TASK_ID, { id: FIRST_TASK_ID, stage_id: STAGE_ID, is_completed: false }],
-        [SECOND_TASK_ID, { id: SECOND_TASK_ID, stage_id: STAGE_ID, is_completed: false }],
-      ]),
-      stage: { progress: 0, status: "pending" },
-      dreamProgress: 0,
-      transactionCommands: [],
-      releaseCount: 0,
-    };
-    const originalConnect = pool.connect;
+function mockTransaction({ completed = true, taskExists = true, stageUpdated = true } = {}) {
+  const task = { id: taskId, stage_id: stageId, is_completed: completed };
+  const client = {
+    release: jest.fn(),
+    query: jest.fn(async (sql) => {
+      if (["BEGIN", "COMMIT", "ROLLBACK"].includes(sql)) return { rows: [] };
+      if (sql.includes("SELECT pt.stage_id, ps.dream_id"))
+        return { rows: taskExists ? [{ stage_id: stageId, dream_id: dreamId }] : [] };
+      if (sql.includes("UPDATE plan_tasks pt")) return { rows: [task] };
+      if (sql.includes("UPDATE plan_stages ps"))
+        return { rows: stageUpdated ? [{ dream_id: dreamId }] : [] };
+      if (sql.includes("UPDATE dreams d")) return { rows: [] };
+      throw new Error(`Unexpected SQL statement: ${sql}`);
+    }),
+  };
+  pool.connect.mockResolvedValue(client);
+  return { client, task };
+}
 
-    pool.connect = async () => ({
-      query: async (sql, values = []) => {
-        const query = sql.replace(/\s+/g, " ").trim();
-        if (["BEGIN", "COMMIT", "ROLLBACK"].includes(query)) {
-          state.transactionCommands.push(query);
-          return { rows: [] };
-        }
-        if (query.startsWith("SELECT pt.stage_id, ps.dream_id")) {
-          const task = state.tasks.get(values[0]);
-          return {
-            rows: task ? [{ stage_id: task.stage_id, dream_id: DREAM_ID }] : [],
-          };
-        }
-        if (query.startsWith("UPDATE plan_tasks pt")) {
-          const taskId = values[values.length - 2];
-          const task = state.tasks.get(taskId);
-          if (!task) return { rows: [] };
-          task.is_completed = values[0];
-          return { rows: [task] };
-        }
-        if (query.includes("UPDATE plan_stages ps")) {
-          const tasks = [...state.tasks.values()].filter((task) => task.stage_id === values[0]);
-          const completed = tasks.filter((task) => task.is_completed).length;
-          state.stage.progress = Math.round((completed / tasks.length) * 100);
-          state.stage.status =
-            completed === 0 ? "pending" : completed === tasks.length ? "completed" : "in_progress";
-          return { rows: [{ dream_id: DREAM_ID }] };
-        }
-        if (query.includes("UPDATE dreams d")) {
-          const tasks = [...state.tasks.values()];
-          state.dreamProgress = Math.round(
-            (tasks.filter((task) => task.is_completed).length / tasks.length) * 100,
-          );
-          return { rows: [] };
-        }
-        throw new Error(`Unexpected SQL in plan-task progress test: ${query}`);
-      },
-      release: () => {
-        state.releaseCount += 1;
-      },
-    });
+describe("Обновление прогресса задач", () => {
+  beforeEach(() => jest.resetAllMocks());
 
-    try {
-      await PlanTaskModel.updateById(FIRST_TASK_ID, USER_ID, { is_completed: true });
+  it.each([true, false])(
+    "обновляет задачу с is_completed=%s, этап и мечту в одной транзакции",
+    async (completed) => {
+      const { client, task } = mockTransaction({ completed });
+      await expect(
+        PlanTaskModel.updateById(taskId, userId, { is_completed: completed }),
+      ).resolves.toEqual(task);
+      expect(client.query).toHaveBeenNthCalledWith(1, "BEGIN");
+      expect(client.query).toHaveBeenNthCalledWith(2, expect.stringContaining("d.user_id = $2"), [
+        taskId,
+        userId,
+      ]);
+      expect(client.query).toHaveBeenNthCalledWith(
+        3,
+        expect.stringContaining("AND d.user_id = $3"),
+        [completed, taskId, userId],
+      );
+      expect(client.query).toHaveBeenNthCalledWith(
+        4,
+        expect.stringContaining("UPDATE plan_stages ps"),
+        [stageId],
+      );
+      expect(client.query).toHaveBeenNthCalledWith(5, expect.stringContaining("UPDATE dreams d"), [
+        dreamId,
+        userId,
+      ]);
+      expect(client.query).toHaveBeenLastCalledWith("COMMIT");
+      expect(client.release).toHaveBeenCalledTimes(1);
+    },
+  );
 
-      assert.equal(state.tasks.get(FIRST_TASK_ID).is_completed, true);
-      assert.equal(state.stage.progress, 50);
-      assert.equal(state.stage.status, "in_progress");
-      assert.equal(state.dreamProgress, 50);
-      assert.deepEqual(state.transactionCommands, ["BEGIN", "COMMIT"]);
+  it("не изменяет чужую или отсутствующую задачу", async () => {
+    const { client } = mockTransaction({ taskExists: false });
+    await expect(
+      PlanTaskModel.updateById(taskId, userId, { is_completed: true }),
+    ).resolves.toBeUndefined();
+    expect(client.query).toHaveBeenCalledTimes(3);
+    expect(client.query).not.toHaveBeenCalledWith(
+      expect.stringContaining("UPDATE plan_tasks"),
+      expect.anything(),
+    );
+    expect(client.query).toHaveBeenLastCalledWith("COMMIT");
+    expect(client.release).toHaveBeenCalledTimes(1);
+  });
 
-      await PlanTaskModel.updateById(SECOND_TASK_ID, USER_ID, { is_completed: true });
-
-      assert.equal(state.stage.progress, 100);
-      assert.equal(state.stage.status, "completed");
-      assert.equal(state.dreamProgress, 100);
-      assert.deepEqual(state.transactionCommands, ["BEGIN", "COMMIT", "BEGIN", "COMMIT"]);
-      assert.equal(state.releaseCount, 2);
-    } finally {
-      pool.connect = originalConnect;
-    }
+  it("откатывает изменение задачи, если обновить прогресс этапа не удалось", async () => {
+    const { client } = mockTransaction({ stageUpdated: false });
+    await expect(PlanTaskModel.updateById(taskId, userId, { is_completed: true })).rejects.toThrow(
+      "Не удалось обновить прогресс этапа задачи",
+    );
+    expect(client.query).toHaveBeenLastCalledWith("ROLLBACK");
+    expect(client.query).not.toHaveBeenCalledWith("COMMIT");
+    expect(client.query).not.toHaveBeenCalledWith(
+      expect.stringContaining("UPDATE dreams d"),
+      expect.anything(),
+    );
+    expect(client.release).toHaveBeenCalledTimes(1);
   });
 });

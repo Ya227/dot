@@ -1,6 +1,18 @@
 const assert = require("node:assert/strict");
 const { describe, it } = require("@jest/globals");
 
+jest.mock("../../server/src/models/database", () => ({
+  __esModule: true,
+  default: {
+    query: () => {
+      throw new Error("Unexpected real database query");
+    },
+    connect: () => {
+      throw new Error("Unexpected real database connection");
+    },
+  },
+}));
+
 const { DreamModel } = require("../../server/src/models");
 const { PlanAiService } = require("../../server/src/services/planAi/planService");
 
@@ -438,7 +450,10 @@ describe("AI plan revision proposals", () => {
       await service.confirmRevision(DREAM_ID, USER_ID, proposal.proposalId);
 
       assert.equal(state.tasks.get("00000000-0000-4000-8000-000000000304").is_completed, true);
+      assert.equal(state.tasks.get("00000000-0000-4000-8000-000000000304").title, "Уже сделано");
       assert.equal(state.tasks.has("00000000-0000-4000-8000-000000000305"), false);
+      assert.equal(state.stages.get(STAGE_ID).status, "completed");
+      assert.equal(state.stages.get(STAGE_ID).progress, 100);
       assert.equal(
         [...state.tasks.values()].some(
           (task) => task.title === "Начать занятие" && task.is_ai_generated,
@@ -447,11 +462,40 @@ describe("AI plan revision proposals", () => {
       );
       assert.equal(state.proposals.get(proposal.proposalId).consumed_at instanceof Date, true);
       assert.equal(state.progress, 50);
+      assert.equal(state.queries[state.queries.length - 1], "COMMIT");
 
       await assert.rejects(
         service.confirmRevision(DREAM_ID, USER_ID, proposal.proposalId),
         (error) => error.code === "PLAN_PROPOSAL_ALREADY_USED",
       );
+    });
+  });
+
+  it("rejects confirmation of an older draft after another revision of the same proposal", async () => {
+    const state = createInitialPlan();
+    state.stages.clear();
+    state.tasks.clear();
+    const revisedDraft = {
+      stages: [
+        {
+          title: "Уточнённый этап",
+          tasks: [{ title: "Новая задача", description: "", deadline: "" }],
+        },
+      ],
+    };
+    const service = createService(state, validDraft, revisedDraft);
+    await withDreamModel(state, async () => {
+      const original = await service.generate(DREAM_ID, USER_ID);
+      const latest = await service.revise(DREAM_ID, USER_ID, "Исправь план", original.proposalId);
+      await assert.rejects(
+        service.confirmRevision(DREAM_ID, USER_ID, original.proposalId, undefined, original.plan),
+        (error) => error.code === "PLAN_PROPOSAL_CHANGED_DURING_REVISION",
+      );
+      assert.equal(state.proposals.get(original.proposalId).consumed_at, null);
+      assert.equal(state.tasks.size, 0);
+      assert.equal(state.queries[state.queries.length - 1], "ROLLBACK");
+      await service.confirmRevision(DREAM_ID, USER_ID, latest.proposalId, undefined, latest.plan);
+      assert.equal([...state.tasks.values()][0].title, "Новая задача");
     });
   });
 

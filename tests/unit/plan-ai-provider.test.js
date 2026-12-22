@@ -1,5 +1,5 @@
 const assert = require("node:assert/strict");
-const { describe, it } = require("@jest/globals");
+const { afterEach, describe, expect, it } = require("@jest/globals");
 
 const { GigaChatPlanProvider } = require("../../server/src/services/planAi/gigachatProvider");
 const { parsePlanDraft } = require("../../server/src/services/planAi/planDraft");
@@ -22,6 +22,8 @@ const validPlan = {
     },
   ],
 };
+
+afterEach(() => jest.restoreAllMocks());
 
 describe("GigaChat plan provider", () => {
   it("uses structured output and reuses a valid OAuth token", async () => {
@@ -289,6 +291,61 @@ describe("GigaChat plan provider", () => {
     assert.deepEqual(limits, [8192, 16384]);
   });
 
+  it("sends tools in GigaChat native format and returns the tool result to the model", async () => {
+    const requests = [];
+    const provider = new GigaChatPlanProvider(
+      { authKey: "test-key", scope: "GIGACHAT_API_PERS", model: "GigaChat-3-Ultra" },
+      async (url, init) => {
+        if (url.includes("/oauth"))
+          return new Response(
+            JSON.stringify({
+              access_token: "token",
+              expires_at: Math.floor(Date.now() / 1000) + 1800,
+            }),
+          );
+        requests.push(JSON.parse(init.body));
+        const message =
+          requests.length === 1
+            ? {
+                content: "",
+                functions_state_id: "tool-state",
+                function_call: { name: "search_resources", arguments: { query: "рисование" } },
+              }
+            : { content: "Вот подходящие материалы." };
+        return new Response(JSON.stringify({ choices: [{ message }] }));
+      },
+    );
+    const tools = [
+      {
+        name: "search_resources",
+        description: "Поиск материалов",
+        parameters: {
+          type: "object",
+          properties: { query: { type: "string" } },
+          required: ["query"],
+        },
+      },
+    ];
+    const messages = [{ role: "user", content: "Найди материалы" }];
+    const call = await provider.chat(messages, tools);
+    expect(call.function_call).toEqual({
+      name: "search_resources",
+      arguments: { query: "рисование" },
+    });
+    assert.equal(call.functions_state_id, "tool-state");
+    assert.deepEqual(requests[0].functions, tools);
+    assert.equal(requests[0].function_call, "auto");
+    const toolResult = {
+      role: "function",
+      name: "search_resources",
+      content: JSON.stringify({ results: ["Рисование"] }),
+    };
+    const result = await provider.chat([...messages, call, toolResult], tools, false);
+    expect(requests[1].messages).toEqual([...messages, call, toolResult]);
+    assert.equal(requests[1].function_call, "none");
+    assert.equal(result.content, "Вот подходящие материалы.");
+  });
+
   it("rejects malformed or impossible deadlines before persistence", () => {
     const malformedPlan = {
       stages: [
@@ -350,6 +407,7 @@ describe("GigaChat plan provider", () => {
   });
 
   it("does not expose transport failures or credentials in client errors", async () => {
+    const warning = jest.spyOn(console, "warn").mockImplementation(() => {});
     const secret = "private-test-auth-key";
     const provider = new GigaChatPlanProvider(
       { authKey: secret, scope: "GIGACHAT_API_PERS", model: "GigaChat-2-Pro" },
@@ -367,9 +425,15 @@ describe("GigaChat plan provider", () => {
       }),
       (error) => error.code === "AI_PROVIDER_UNAVAILABLE" && !error.message.includes(secret),
     );
+    expect(warning).toHaveBeenCalledWith("GigaChat connection failed", {
+      host: "ngw.devices.sberbank.ru:9443",
+      code: "UNKNOWN",
+    });
+    expect(JSON.stringify(warning.mock.calls)).not.toContain(secret);
   });
 
   it("reports certificate failures as an upstream TLS error", async () => {
+    const warning = jest.spyOn(console, "warn").mockImplementation(() => {});
     const provider = new GigaChatPlanProvider(
       { authKey: "key", scope: "GIGACHAT_API_PERS", model: "GigaChat-3-Ultra" },
       async () => {
@@ -385,6 +449,10 @@ describe("GigaChat plan provider", () => {
       }),
       (error) => error.code === "AI_PROVIDER_TLS_FAILED" && error.statusCode === 502,
     );
+    expect(warning).toHaveBeenCalledWith("GigaChat TLS error", {
+      host: "ngw.devices.sberbank.ru:9443",
+      code: "SELF_SIGNED_CERT_IN_CHAIN",
+    });
   });
 
   it("reports the provider rate limit with HTTP 429", async () => {
@@ -401,177 +469,5 @@ describe("GigaChat plan provider", () => {
       }),
       (error) => error.code === "AI_PROVIDER_RATE_LIMITED" && error.statusCode === 429,
     );
-  });
-});
-
-describe("Plan AI persistence", () => {
-  it("keeps completed tasks and replaces only unfinished work transactionally", async () => {
-    const oldStage = {
-      id: "00000000-0000-4000-8000-000000000201",
-      dream_id: "00000000-0000-4000-8000-000000000202",
-      title: "Первые шаги",
-      stage_order: 1,
-      status: "in_progress",
-      progress: 50,
-      created_at: new Date("2026-12-01T00:00:00.000Z"),
-      updated_at: new Date("2026-12-02T00:00:00.000Z"),
-    };
-    const completedTask = {
-      id: "00000000-0000-4000-8000-000000000203",
-      stage_id: oldStage.id,
-      title: "Выбрать направление",
-      description: null,
-      is_completed: true,
-      is_ai_generated: false,
-      deadline: null,
-      task_order: 1,
-      created_at: new Date("2026-12-01T00:00:00.000Z"),
-      updated_at: new Date("2026-12-02T00:00:00.000Z"),
-    };
-    const unfinishedTask = {
-      ...completedTask,
-      id: "00000000-0000-4000-8000-000000000204",
-      title: "Составить учебный график",
-      is_completed: false,
-      task_order: 2,
-    };
-    const stages = new Map([[oldStage.id, { ...oldStage }]]);
-    const tasks = new Map([
-      [completedTask.id, { ...completedTask }],
-      [unfinishedTask.id, { ...unfinishedTask }],
-    ]);
-    let nextId = 205;
-    let dreamProgress;
-    const client = {
-      async query(sql, values = []) {
-        const query = sql.replace(/\s+/g, " ").trim();
-        if (["BEGIN", "COMMIT", "ROLLBACK"].includes(query)) return { rows: [] };
-        if (query.startsWith("SELECT id FROM dreams")) return { rows: [{ id: values[0] }] };
-        if (query.startsWith("SELECT * FROM plan_stages")) {
-          return {
-            rows: [...stages.values()]
-              .filter((stage) => stage.dream_id === values[0])
-              .sort((left, right) => left.stage_order - right.stage_order)
-              .map((stage) => ({ ...stage })),
-          };
-        }
-        if (query.startsWith("SELECT * FROM plan_tasks")) {
-          const ids = new Set(values[0]);
-          return {
-            rows: [...tasks.values()]
-              .filter((task) => ids.has(task.stage_id))
-              .sort(
-                (left, right) =>
-                  left.stage_id.localeCompare(right.stage_id) || left.task_order - right.task_order,
-              )
-              .map((task) => ({ ...task })),
-          };
-        }
-        if (query.startsWith("DELETE FROM plan_tasks")) {
-          for (const [id, task] of tasks) {
-            if (stages.get(task.stage_id)?.dream_id === values[0] && !task.is_completed) {
-              tasks.delete(id);
-            }
-          }
-          return { rows: [] };
-        }
-        if (query.startsWith("DELETE FROM plan_stages")) {
-          for (const [id, stage] of stages) {
-            const hasTasks = [...tasks.values()].some((task) => task.stage_id === id);
-            if (stage.dream_id === values[0] && !hasTasks) stages.delete(id);
-          }
-          return { rows: [] };
-        }
-        if (query.startsWith("UPDATE plan_stages")) {
-          for (const stage of stages.values()) {
-            if (stage.dream_id === values[0]) {
-              stage.status = "completed";
-              stage.progress = 100;
-            }
-          }
-          return { rows: [] };
-        }
-        if (query.startsWith("INSERT INTO plan_stages")) {
-          const stage = {
-            id: `00000000-0000-4000-8000-${String(nextId++).padStart(12, "0")}`,
-            dream_id: values[0],
-            title: values[1],
-            stage_order: values[2],
-            status: "pending",
-            progress: 0,
-            created_at: new Date(),
-            updated_at: new Date(),
-          };
-          stages.set(stage.id, stage);
-          return { rows: [stage] };
-        }
-        if (query.startsWith("INSERT INTO plan_tasks")) {
-          const task = {
-            id: `00000000-0000-4000-8000-${String(nextId++).padStart(12, "0")}`,
-            stage_id: values[0],
-            title: values[1],
-            description: values[2],
-            task_order: values[3],
-            deadline: values[4],
-            is_completed: false,
-            is_ai_generated: true,
-          };
-          tasks.set(task.id, task);
-          return { rows: [task] };
-        }
-        if (query.startsWith("SELECT COUNT(*)")) {
-          const dreamTasks = [...tasks.values()].filter(
-            (task) => stages.get(task.stage_id)?.dream_id === values[0],
-          );
-          return {
-            rows: [
-              {
-                total: String(dreamTasks.length),
-                completed: String(dreamTasks.filter((task) => task.is_completed).length),
-              },
-            ],
-          };
-        }
-        if (query.startsWith("UPDATE dreams SET progress")) {
-          dreamProgress = values[0];
-          return { rows: [] };
-        }
-        throw new Error(`Unexpected persistence SQL: ${query}`);
-      },
-      release() {},
-    };
-    const fakePool = { connect: async () => client };
-    const { PlanAiService } = require("../../server/src/services/planAi/planService");
-    const service = new PlanAiService(() => ({}), fakePool);
-
-    await service.persistRevisedPlan(
-      oldStage.dream_id,
-      "00000000-0000-4000-8000-000000000202",
-      [{ ...oldStage, tasks: [completedTask, unfinishedTask] }],
-      {
-        stages: [
-          {
-            title: "Новый учебный план",
-            tasks: [
-              {
-                title: "Записаться на вводный курс",
-                description: "Выбрать удобное расписание",
-                deadline: null,
-              },
-            ],
-          },
-        ],
-      },
-    );
-
-    assert.equal(tasks.get(completedTask.id).is_completed, true);
-    assert.equal(tasks.get(completedTask.id).title, completedTask.title);
-    assert.equal(tasks.has(unfinishedTask.id), false);
-    assert.equal(
-      [...tasks.values()].some((task) => task.title === "Записаться на вводный курс"),
-      true,
-    );
-    assert.equal(stages.get(oldStage.id).status, "completed");
-    assert.equal(dreamProgress, 50);
   });
 });

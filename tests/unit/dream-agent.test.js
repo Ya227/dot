@@ -129,4 +129,13 @@ describe("LangGraph dream agent", () => {
     expect(result.text).toContain("Откройте поиск товаров.");
     expect(result.text).toContain("https://www.wildberries.ru/");
   });
+
+  it("limits repeated tool calls and requests a final answer", async () => {
+    const chat = jest.fn().mockResolvedValue(call("get_plan"));
+    const result = await runDreamAgent(context, { chat });
+    expect(chat).toHaveBeenCalledTimes(4);
+    expect(chat.mock.calls.map((args) => args[2])).toEqual([true, true, true, false]);
+    expect(result.text).toBe("Для этой мечты пока нет плана.");
+    expect(planAiService.generate).not.toHaveBeenCalled();
+  });
 });
