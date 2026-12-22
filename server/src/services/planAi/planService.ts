@@ -327,9 +327,15 @@ export class PlanAiService {
     }
   }
 
-  private async assertAiAccess(userId: string, dreamId: string) {
+  async assertAiAccess(userId: string, dreamId: string) {
     await this.withTransaction(async (client) => {
       await this.checkAiAccess(client, userId, dreamId, false);
+    });
+  }
+
+  async claimChatAccess(userId: string, dreamId: string) {
+    await this.withTransaction(async (client) => {
+      await this.claimAiAccess(client, userId, dreamId);
     });
   }
 

@@ -64,7 +64,7 @@ describe("GigaChat plan provider", () => {
 
     const requestBody = JSON.parse(completionCalls[0].init.body);
     assert.equal(requestBody.model, "GigaChat-2-Pro");
-    assert.equal(requestBody.max_tokens, 2048);
+    assert.equal(requestBody.max_tokens, 8192);
     assert.equal(requestBody.response_format.type, "json_schema");
     assert.equal(requestBody.response_format.strict, true);
     assert.equal(completionCalls[0].init.headers.Authorization, "Bearer test-access-token");
@@ -215,9 +215,10 @@ describe("GigaChat plan provider", () => {
   });
 
   it("reports token-limited completions as truncated", async () => {
+    const limits = [];
     const provider = new GigaChatPlanProvider(
       { authKey: "test-authorization-key", scope: "GIGACHAT_API_PERS", model: "GigaChat-2-Pro" },
-      async (url) => {
+      async (url, init) => {
         if (url.includes("/oauth")) {
           return new Response(
             JSON.stringify({
@@ -227,6 +228,7 @@ describe("GigaChat plan provider", () => {
             { status: 200 },
           );
         }
+        limits.push(JSON.parse(init.body).max_tokens);
         return new Response(
           JSON.stringify({
             choices: [
@@ -250,6 +252,41 @@ describe("GigaChat plan provider", () => {
       }),
       (error) => error.code === "AI_RESPONSE_TRUNCATED" && error.statusCode === 502,
     );
+    assert.deepEqual(limits, [8192, 16384]);
+  });
+
+  it("retries an incomplete plan once with a larger token budget", async () => {
+    const limits = [];
+    const provider = new GigaChatPlanProvider(
+      { authKey: "test-authorization-key", scope: "GIGACHAT_API_PERS", model: "GigaChat-3-Ultra" },
+      async (url, init) => {
+        if (url.includes("/oauth"))
+          return new Response(
+            JSON.stringify({
+              access_token: "token",
+              expires_at: Math.floor(Date.now() / 1000) + 1800,
+            }),
+          );
+        limits.push(JSON.parse(init.body).max_tokens);
+        return new Response(
+          JSON.stringify({
+            choices: [
+              limits.length === 1
+                ? { finish_reason: "length", message: { content: '{"stages":[' } }
+                : { finish_reason: "stop", message: { content: JSON.stringify(validPlan) } },
+            ],
+          }),
+        );
+      },
+    );
+    const result = await provider.generatePlan({
+      id: "dream-id",
+      title: "Учиться готовить",
+      description: null,
+      target_date: null,
+    });
+    assert.deepEqual(result, validPlan);
+    assert.deepEqual(limits, [8192, 16384]);
   });
 
   it("rejects malformed or impossible deadlines before persistence", () => {
@@ -329,6 +366,40 @@ describe("GigaChat plan provider", () => {
         target_date: null,
       }),
       (error) => error.code === "AI_PROVIDER_UNAVAILABLE" && !error.message.includes(secret),
+    );
+  });
+
+  it("reports certificate failures as an upstream TLS error", async () => {
+    const provider = new GigaChatPlanProvider(
+      { authKey: "key", scope: "GIGACHAT_API_PERS", model: "GigaChat-3-Ultra" },
+      async () => {
+        throw new TypeError("fetch failed", { cause: { code: "SELF_SIGNED_CERT_IN_CHAIN" } });
+      },
+    );
+    await assert.rejects(
+      provider.generatePlan({
+        id: "dream-id",
+        title: "Рисовать",
+        description: null,
+        target_date: null,
+      }),
+      (error) => error.code === "AI_PROVIDER_TLS_FAILED" && error.statusCode === 502,
+    );
+  });
+
+  it("reports the provider rate limit with HTTP 429", async () => {
+    const provider = new GigaChatPlanProvider(
+      { authKey: "key", scope: "GIGACHAT_API_PERS", model: "GigaChat-3-Ultra" },
+      async () => new Response(null, { status: 429 }),
+    );
+    await assert.rejects(
+      provider.generatePlan({
+        id: "dream-id",
+        title: "Рисовать",
+        description: null,
+        target_date: null,
+      }),
+      (error) => error.code === "AI_PROVIDER_RATE_LIMITED" && error.statusCode === 429,
     );
   });
 });

@@ -1,3 +1,4 @@
+import { runDreamAgent } from "./dreamAgent";
 import { AppError } from "../middleware/errorHandler";
 import pool from "../models/database";
 import { DreamModel } from "../models/Dream";
@@ -194,34 +195,32 @@ export const dreamChatService = {
     return withChatRequest(dreamId, userId, async () => {
       const dream = await getDream(dreamId, userId);
       const history = await loadMessages(dreamId, userId);
-      const activeProposal = history.find((message) => message.proposalId)?.proposalId;
+      await planAiService.assertAiAccess(userId, dreamId);
       await appendMessage(dreamId, userId, "user", instruction);
 
-      let proposal: Awaited<ReturnType<typeof planAiService.revise>>;
+      let reply: Awaited<ReturnType<typeof runDreamAgent>>;
       try {
-        if (!activeProposal && dream.stages.length === 0) {
-          proposal = await planAiService.generate(dreamId, userId, instruction);
-        } else {
-          proposal = await planAiService.revise(dreamId, userId, instruction, activeProposal);
-        }
+        reply = await runDreamAgent({ dream, userId, history, instruction });
+        if (!reply.proposal) await planAiService.claimChatAccess(userId, dreamId);
       } catch (error) {
-        await appendMessage(
-          dreamId,
-          userId,
-          "assistant",
+        const failure =
           error instanceof AppError
-            ? error.message
-            : "Не удалось подготовить план. Попробуйте ещё раз.",
-        );
-        return loadMessages(dreamId, userId);
+            ? error
+            : new AppError(
+                "Не удалось получить ответ. Попробуйте ещё раз.",
+                500,
+                "CHAT_RESPONSE_FAILED",
+              );
+        await appendMessage(dreamId, userId, "assistant", failure.message);
+        throw failure;
       }
       await appendMessage(
         dreamId,
         userId,
         "assistant",
-        "Подготовил предварительный вариант. Как вам? Одобрите план или напишите, какие изменения внести.",
-        proposal.plan.stages,
-        proposal.proposalId,
+        reply.text,
+        reply.proposal?.plan.stages,
+        reply.proposal?.proposalId,
       );
       return loadMessages(dreamId, userId);
     });

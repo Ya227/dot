@@ -1,5 +1,8 @@
 import React, { FormEvent, useEffect, useRef, useState } from "react";
 
+import ReactMarkdown from "react-markdown";
+import remarkGfm from "remark-gfm";
+
 import * as S from "./planChat.styles";
 import {
   ChatMessage,
@@ -19,7 +22,18 @@ interface PlanChatProps {
 }
 
 const getWelcomeMessage = (dreamTitle: string) =>
-  `Привет! Я помогу превратить мечту «${dreamTitle}» в понятный план. Расскажите, чего хотите достичь, к какому сроку и какие ограничения важно учесть.`;
+  `Привет! Помогу с мечтой «${dreamTitle}». Можете попросить составить план, задать вопрос или найти необходимые материалы и товары.`;
+
+const renderMessage = (text: string) =>
+  text.split(/(https:\/\/[^\s<>"]+)/g).map((part, index) =>
+    part.startsWith("https://") ? (
+      <a key={index} href={part} target="_blank" rel="noopener noreferrer">
+        {part}
+      </a>
+    ) : (
+      part
+    ),
+  );
 
 const formatDeadline = (deadline: string | null) => {
   if (!deadline) return null;
@@ -111,13 +125,13 @@ export const PlanChat: React.FC<PlanChatProps> = ({
     setRequestError(null);
     try {
       await sendMessage({ dreamId, instruction }).unwrap();
-      onAiAccessChange();
     } catch (error) {
       setRequestError(
         getApiErrorMessage(error, "Не удалось отправить сообщение. Попробуйте ещё раз."),
       );
     } finally {
       setPendingMessage(null);
+      onAiAccessChange();
     }
   };
 
@@ -136,17 +150,43 @@ export const PlanChat: React.FC<PlanChatProps> = ({
         <S.ChatAvatar aria-hidden="true">✦</S.ChatAvatar>
         <S.ChatHeaderInfo>
           <strong>Dot — помощник по мечте</strong>
-          <span>Обсудите и составьте план для вашей мечты «{dreamTitle}»</span>
+          <span>Обсудите мечту «{dreamTitle}», найдите ресурсы и составьте план</span>
         </S.ChatHeaderInfo>
         <S.MobileHide aria-hidden="true">● На связи</S.MobileHide>
       </S.ChatHeader>
 
       <S.ChatBody aria-live="polite">
-        {history === undefined && !isError && <S.TypingMessage>Загружаю историю...</S.TypingMessage>}
+        {history === undefined && !isError && (
+          <S.TypingMessage>Загружаю историю...</S.TypingMessage>
+        )}
         {messages.map((message) => (
           <React.Fragment key={message.id}>
             <S.MessageRow $user={message.role === "user"}>
-              <S.MessageBubble $user={message.role === "user"}>{message.text}</S.MessageBubble>
+              <S.MessageBubble $user={message.role === "user"}>
+                {message.role === "assistant" ? (
+                  <S.MarkdownBody>
+                    <ReactMarkdown
+                      remarkPlugins={[remarkGfm]}
+                      skipHtml
+                      disallowedElements={["img"]}
+                      components={{
+                        a: ({ href, children }) =>
+                          href && /^https?:\/\//i.test(href) ? (
+                            <a href={href} target="_blank" rel="noopener noreferrer">
+                              {children}
+                            </a>
+                          ) : (
+                            <span>{children}</span>
+                          ),
+                      }}
+                    >
+                      {message.text}
+                    </ReactMarkdown>
+                  </S.MarkdownBody>
+                ) : (
+                  renderMessage(message.text)
+                )}
+              </S.MessageBubble>
             </S.MessageRow>
             {message.plan && (
               <S.PlanPreview>
@@ -198,14 +238,14 @@ export const PlanChat: React.FC<PlanChatProps> = ({
             )}
           </React.Fragment>
         ))}
-        {isGenerating && <S.TypingMessage>Составляю план...</S.TypingMessage>}
+        {isGenerating && <S.TypingMessage>Готовлю ответ...</S.TypingMessage>}
         <div ref={messageEndRef} />
       </S.ChatBody>
 
       <S.ChatForm onSubmit={(event) => void submitMessage(event)}>
         <S.ChatInput
           aria-label="Ваше сообщение"
-          placeholder="Расскажите подробнее о мечте или напишите, какие изменения внести в план..."
+          placeholder="Задайте вопрос, попросите найти ресурсы или составить план..."
           value={input}
           onChange={(event) => setInput(event.target.value)}
           onKeyDown={(event) => {
@@ -241,7 +281,7 @@ export const PlanChat: React.FC<PlanChatProps> = ({
       </S.ChatForm>
       <S.ChatHint>
         {aiLocked
-          ? "Бесплатный ИИ уже используется для другой мечты. Оформите Pro, чтобы продолжить создавать планы с ИИ."
+          ? "Бесплатный ИИ уже используется для другой мечты. Оформите Pro, чтобы продолжить общение с ИИ."
           : "Enter — отправить, Shift + Enter — новая строка. План сохраняется только после одобрения."}
       </S.ChatHint>
       {isError && (
@@ -252,7 +292,9 @@ export const PlanChat: React.FC<PlanChatProps> = ({
           </button>
         </S.ChatHint>
       )}
-      {requestError && <S.ChatHint role="alert">{requestError}</S.ChatHint>}
+      {requestError && history?.[history.length - 1]?.text !== requestError && (
+        <S.ChatHint role="alert">{requestError}</S.ChatHint>
+      )}
       {migrationState === "error" && (
         <S.ChatHint role="alert">
           Не удалось перенести прежнюю переписку из браузера.{" "}

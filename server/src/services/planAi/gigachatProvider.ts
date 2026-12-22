@@ -1,4 +1,9 @@
 import { randomUUID } from "crypto";
+import { existsSync, readFileSync } from "fs";
+import { resolve } from "path";
+import { getCACertificates, rootCertificates } from "tls";
+
+import { Agent, fetch as undiciFetch } from "undici";
 
 import { GigaChatConfig } from "./config";
 import { parsePlanDraft, planDraftSchema } from "./planDraft";
@@ -9,15 +14,70 @@ import { AppError } from "../../middleware/errorHandler";
 const AUTH_URL = "https://ngw.devices.sberbank.ru:9443/api/v2/oauth";
 const COMPLETIONS_URL = "https://api.giga.chat/v1/chat/completions";
 const REQUEST_TIMEOUT_MS = 45_000;
+const PLAN_REQUEST_TIMEOUT_MS = 90_000;
 const TOKEN_REFRESH_MARGIN_MS = 60_000;
-const MAX_RESPONSE_TOKENS = 2048;
+const CHAT_RESPONSE_TOKENS = 4096;
+const PLAN_RESPONSE_TOKENS = 8192;
 
 interface CachedToken {
   value: string;
   expiresAt: number;
 }
 
-type FetchFunction = typeof fetch;
+interface GigaChatRequest {
+  method: string;
+  headers: Record<string, string>;
+  body: string;
+  signal?: AbortSignal;
+}
+
+type GigaChatResponse = Pick<Response, "status" | "ok" | "json">;
+type FetchFunction = (url: string, init: GigaChatRequest) => Promise<GigaChatResponse>;
+
+let gigaChatDispatcher: Agent | undefined;
+
+function createGigaChatFetch(): FetchFunction {
+  const configuredPath = process.env.GIGACHAT_CA_FILE?.trim();
+  const certificatePath =
+    configuredPath || resolve(__dirname, "../../../certs/russian_trusted_chain.pem");
+  if (!existsSync(certificatePath)) {
+    if (configuredPath)
+      throw new AppError("Не найден указанный сертификат GigaChat", 503, "AI_PROVIDER_TLS_CONFIG");
+    return fetch;
+  }
+  if (!gigaChatDispatcher) {
+    const defaults =
+      typeof getCACertificates === "function" ? getCACertificates("default") : rootCertificates;
+    gigaChatDispatcher = new Agent({
+      connect: { ca: [...defaults, readFileSync(certificatePath, "utf8")] },
+    });
+  }
+  return (input, init) => undiciFetch(input, { ...init, dispatcher: gigaChatDispatcher });
+}
+
+const CERTIFICATE_ERRORS = new Set([
+  "SELF_SIGNED_CERT_IN_CHAIN",
+  "DEPTH_ZERO_SELF_SIGNED_CERT",
+  "UNABLE_TO_GET_ISSUER_CERT_LOCALLY",
+  "UNABLE_TO_VERIFY_LEAF_SIGNATURE",
+  "CERT_HAS_EXPIRED",
+  "CERT_NOT_YET_VALID",
+  "ERR_TLS_CERT_ALTNAME_INVALID",
+]);
+
+export interface GigaChatFunction {
+  name: string;
+  description: string;
+  parameters: Record<string, unknown>;
+}
+
+export interface GigaChatMessage {
+  role: "system" | "user" | "assistant" | "function";
+  content: string;
+  name?: string;
+  functions_state_id?: string;
+  function_call?: { name: string; arguments: Record<string, unknown> };
+}
 
 const dreamSummary = (dream: PlanDreamContext) => ({
   title: dream.title,
@@ -31,7 +91,7 @@ export class GigaChatPlanProvider implements PlanGenerationProvider {
 
   constructor(
     private readonly config: GigaChatConfig,
-    private readonly fetchFunction: FetchFunction = fetch,
+    private readonly fetchFunction: FetchFunction = createGigaChatFetch(),
   ) {}
 
   async generatePlan(dream: PlanDreamContext, instruction?: string): Promise<PlanDraft> {
@@ -106,10 +166,52 @@ export class GigaChatPlanProvider implements PlanGenerationProvider {
     return this.complete(PLAN_REVISION_SYSTEM_PROMPT, userMessage);
   }
 
+  async chat(
+    messages: GigaChatMessage[],
+    functions: GigaChatFunction[],
+    allowFunctions = true,
+  ): Promise<GigaChatMessage> {
+    const message = await this.getCompleteMessage(
+      {
+        model: this.config.model,
+        messages,
+        functions,
+        function_call: allowFunctions ? "auto" : "none",
+      },
+      CHAT_RESPONSE_TOKENS,
+    );
+    if (message.function_call !== undefined && message.function_call !== null) {
+      if (
+        !isRecord(message.function_call) ||
+        typeof message.function_call.name !== "string" ||
+        !isRecord(message.function_call.arguments) ||
+        typeof message.functions_state_id !== "string"
+      ) {
+        throw new AppError(
+          "GigaChat вернул некорректный вызов инструмента",
+          502,
+          "AI_INVALID_RESPONSE",
+        );
+      }
+      return {
+        role: "assistant",
+        content: typeof message.content === "string" ? message.content : "",
+        functions_state_id: message.functions_state_id,
+        function_call: {
+          name: message.function_call.name,
+          arguments: message.function_call.arguments,
+        },
+      };
+    }
+    if (typeof message.content !== "string" || !message.content.trim()) {
+      throw new AppError("GigaChat вернул пустой ответ", 502, "AI_INVALID_RESPONSE");
+    }
+    return { role: "assistant", content: message.content.trim() };
+  }
+
   private async complete(systemPrompt: string, userMessage: string): Promise<PlanDraft> {
     const body = {
       model: this.config.model,
-      max_tokens: MAX_RESPONSE_TOKENS,
       messages: [
         {
           role: "system",
@@ -124,25 +226,18 @@ export class GigaChatPlanProvider implements PlanGenerationProvider {
       },
     };
 
-    const responseBody = await this.requestCompletion(body);
-    if (!isRecord(responseBody) || !Array.isArray(responseBody.choices)) {
-      throw new AppError("GigaChat вернул ответ неверного формата", 502, "AI_INVALID_RESPONSE");
-    }
-
-    const firstChoice = responseBody.choices[0];
-    if (!isRecord(firstChoice) || !isRecord(firstChoice.message)) {
-      throw new AppError("GigaChat вернул ответ неверного формата", 502, "AI_INVALID_RESPONSE");
-    }
-    if (firstChoice.finish_reason === "length") {
-      throw new AppError("GigaChat обрезал ответ по лимиту токенов", 502, "AI_RESPONSE_TRUNCATED");
-    }
+    const message = await this.getCompleteMessage(
+      body,
+      PLAN_RESPONSE_TOKENS,
+      PLAN_REQUEST_TIMEOUT_MS,
+    );
 
     let parsed: unknown;
     try {
-      if (typeof firstChoice.message.content !== "string") {
+      if (typeof message.content !== "string") {
         throw new Error("Missing content");
       }
-      parsed = JSON.parse(firstChoice.message.content);
+      parsed = JSON.parse(message.content);
     } catch {
       throw new AppError("GigaChat вернул некорректный JSON", 502, "AI_INVALID_RESPONSE");
     }
@@ -150,18 +245,46 @@ export class GigaChatPlanProvider implements PlanGenerationProvider {
     return parsePlanDraft(parsed);
   }
 
-  private async requestCompletion(body: Record<string, unknown>): Promise<unknown> {
+  private async getCompleteMessage(
+    body: Record<string, unknown>,
+    maxTokens: number,
+    timeoutMs = REQUEST_TIMEOUT_MS,
+  ): Promise<Record<string, unknown>> {
+    for (const limit of [maxTokens, maxTokens * 2]) {
+      const response = await this.requestCompletion({ ...body, max_tokens: limit }, timeoutMs);
+      const choice =
+        isRecord(response) && Array.isArray(response.choices) ? response.choices[0] : null;
+      if (!isRecord(choice) || !isRecord(choice.message)) {
+        throw new AppError("GigaChat вернул ответ неверного формата", 502, "AI_INVALID_RESPONSE");
+      }
+      if (choice.finish_reason !== "length") return choice.message;
+    }
+    throw new AppError(
+      "Ответ GigaChat оказался слишком длинным. Попробуйте уточнить или сократить запрос.",
+      502,
+      "AI_RESPONSE_TRUNCATED",
+    );
+  }
+
+  private async requestCompletion(
+    body: Record<string, unknown>,
+    timeoutMs = REQUEST_TIMEOUT_MS,
+  ): Promise<unknown> {
     for (let attempt = 0; attempt < 2; attempt += 1) {
       const token = await this.getAccessToken();
-      const response = await this.fetchWithTimeout(COMPLETIONS_URL, {
-        method: "POST",
-        headers: {
-          Authorization: `Bearer ${token}`,
-          "Content-Type": "application/json",
-          Accept: "application/json",
+      const response = await this.fetchWithTimeout(
+        COMPLETIONS_URL,
+        {
+          method: "POST",
+          headers: {
+            Authorization: `Bearer ${token}`,
+            "Content-Type": "application/json",
+            Accept: "application/json",
+          },
+          body: JSON.stringify(body),
         },
-        body: JSON.stringify(body),
-      });
+        timeoutMs,
+      );
 
       if (response.status === 401 && attempt === 0) {
         this.cachedToken = undefined;
@@ -171,7 +294,7 @@ export class GigaChatPlanProvider implements PlanGenerationProvider {
         throw new AppError("GigaChat отклонил авторизацию", 502, "AI_PROVIDER_AUTH_FAILED");
       }
       if (response.status === 429) {
-        throw new AppError("Превышен лимит запросов GigaChat", 503, "AI_PROVIDER_RATE_LIMITED");
+        throw new AppError("Превышен лимит запросов GigaChat", 429, "AI_PROVIDER_RATE_LIMITED");
       }
       if (response.status >= 500) {
         throw new AppError("GigaChat временно недоступен", 503, "AI_PROVIDER_UNAVAILABLE");
@@ -214,7 +337,7 @@ export class GigaChatPlanProvider implements PlanGenerationProvider {
       throw new AppError("GigaChat отклонил ключ авторизации", 502, "AI_PROVIDER_AUTH_FAILED");
     }
     if (response.status === 429) {
-      throw new AppError("Превышен лимит авторизации GigaChat", 503, "AI_PROVIDER_RATE_LIMITED");
+      throw new AppError("Превышен лимит авторизации GigaChat", 429, "AI_PROVIDER_RATE_LIMITED");
     }
     if (!response.ok) {
       throw new AppError("Не удалось получить токен GigaChat", 503, "AI_PROVIDER_UNAVAILABLE");
@@ -239,14 +362,35 @@ export class GigaChatPlanProvider implements PlanGenerationProvider {
     return this.cachedToken.value;
   }
 
-  private async fetchWithTimeout(url: string, init: RequestInit): Promise<Response> {
+  private async fetchWithTimeout(
+    url: string,
+    init: GigaChatRequest,
+    timeoutMs = REQUEST_TIMEOUT_MS,
+  ): Promise<GigaChatResponse> {
     const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+    const timeout = setTimeout(() => controller.abort(), timeoutMs);
     try {
       return await this.fetchFunction(url, { ...init, signal: controller.signal });
-    } catch {
+    } catch (error) {
+      if (controller.signal.aborted) {
+        throw new AppError("GigaChat не ответил за отведённое время", 504, "AI_PROVIDER_TIMEOUT");
+      }
+      const cause = isRecord(error) && isRecord(error.cause) ? error.cause : undefined;
+      const code = typeof cause?.code === "string" ? cause.code : undefined;
+      if (code && CERTIFICATE_ERRORS.has(code)) {
+        console.warn("GigaChat TLS error", { host: new URL(url).host, code });
+        throw new AppError(
+          "Не удалось проверить сертификат GigaChat",
+          502,
+          "AI_PROVIDER_TLS_FAILED",
+        );
+      }
+      console.warn("GigaChat connection failed", {
+        host: new URL(url).host,
+        code: code ?? "UNKNOWN",
+      });
       throw new AppError(
-        "GigaChat временно недоступен или не ответил вовремя",
+        "Не удалось подключиться к GigaChat. Попробуйте позже.",
         503,
         "AI_PROVIDER_UNAVAILABLE",
       );
@@ -255,7 +399,7 @@ export class GigaChatPlanProvider implements PlanGenerationProvider {
     }
   }
 
-  private async readJson(response: Response): Promise<unknown> {
+  private async readJson(response: GigaChatResponse): Promise<unknown> {
     try {
       return await response.json();
     } catch {
