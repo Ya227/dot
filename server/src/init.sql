@@ -84,6 +84,22 @@ CREATE TABLE IF NOT EXISTS plan_ai_proposals (
 CREATE INDEX IF NOT EXISTS idx_plan_ai_proposals_expiry
     ON plan_ai_proposals (expires_at);
 
+-- История диалога о мечте; черновики хранятся вместе с сообщениями.
+CREATE TABLE IF NOT EXISTS dream_chat_messages (
+    id BIGSERIAL PRIMARY KEY,
+    dream_id UUID NOT NULL REFERENCES dreams(id) ON DELETE CASCADE,
+    user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    role TEXT NOT NULL CHECK (role IN ('user', 'assistant')),
+    text TEXT NOT NULL,
+    plan JSONB,
+    proposal_id UUID,
+    confirmed BOOLEAN NOT NULL DEFAULT FALSE,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE INDEX IF NOT EXISTS idx_dream_chat_messages_history
+    ON dream_chat_messages (dream_id, user_id, id);
+
 -- Таблица привычек
 CREATE TABLE IF NOT EXISTS habits (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),

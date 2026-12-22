@@ -153,6 +153,7 @@ export const Resources: React.FC<ResourcesProps> = ({
 }) => {
   const [products, setProducts] = useState<ResourceProduct[]>([]);
   const [isLoading, setIsLoading] = useState(false);
+  const [wbUnavailable, setWbUnavailable] = useState(false);
 
   const normalizedTitle = dreamTitle.trim();
   const cacheKey = JSON.stringify([
@@ -163,6 +164,7 @@ export const Resources: React.FC<ResourcesProps> = ({
   ]);
 
   useEffect(() => {
+    setWbUnavailable(false);
     if (!normalizedTitle) {
       setProducts([]);
       setIsLoading(false);
@@ -450,7 +452,10 @@ export const Resources: React.FC<ResourcesProps> = ({
           );
           appendProducts(data.products || []);
         } catch (error) {
-          recordError("Wildberries", error);
+          if (!controller.signal.aborted) {
+            setWbUnavailable(true);
+            recordError("Wildberries", error);
+          }
         }
       };
 
@@ -465,7 +470,7 @@ export const Resources: React.FC<ResourcesProps> = ({
       ]);
 
       if (!controller.signal.aborted) {
-        if (collectedProducts.length > 0) {
+        if (collectedProducts.some((product) => product.source === "Wildberries")) {
           resourceCache.set(cacheKey, collectedProducts);
         }
         setIsLoading(false);
@@ -484,8 +489,17 @@ export const Resources: React.FC<ResourcesProps> = ({
 
       {isLoading && <S.ResourcesMessage>Ищем подходящие товары...</S.ResourcesMessage>}
 
-      {!isLoading && products.length === 0 && (
-        <S.ResourcesMessage>Товары не найдены</S.ResourcesMessage>
+      {!isLoading && normalizedTitle && !products.some((product) => product.source === "Wildberries") && (
+        <S.ResourcesMessage>
+          {wbUnavailable ? "Не удалось загрузить товары Wildberries. " : "Нет результатов от Wildberries. "}
+          <S.ProductLink
+            href={`https://www.wildberries.ru/catalog/0/search.aspx?search=${encodeURIComponent(normalizedTitle)}`}
+            target="_blank"
+            rel="noreferrer"
+          >
+            Открыть поиск на Wildberries
+          </S.ProductLink>
+        </S.ResourcesMessage>
       )}
 
       {products.length > 0 && (

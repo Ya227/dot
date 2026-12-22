@@ -88,7 +88,97 @@ export const MessageBubble = styled.div<{ $user?: boolean }>`
   font-size: 0.9rem;
   line-height: 1.55;
   overflow-wrap: anywhere;
-  white-space: pre-wrap;
+  white-space: ${(props) => (props.$user ? "pre-wrap" : "normal")};
+
+  a {
+    color: inherit;
+    text-decoration: underline;
+    overflow-wrap: anywhere;
+  }
+`;
+
+export const MarkdownBody = styled.div`
+  min-width: 0;
+
+  p {
+    margin: 0.65rem 0;
+    white-space: pre-line;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4,
+  h5,
+  h6 {
+    margin: 0.9rem 0 0.35rem;
+    color: inherit;
+    font-family: inherit;
+    font-size: 1rem;
+    font-weight: 700;
+    letter-spacing: normal;
+    line-height: 1.4;
+  }
+
+  ol,
+  ul {
+    margin: 0.55rem 0;
+    padding-left: 1.4rem;
+  }
+
+  li + li {
+    margin-top: 0.25rem;
+  }
+
+  blockquote {
+    margin: 0.7rem 0;
+    padding-left: 0.75rem;
+    border-left: 3px solid var(--purple);
+    color: var(--body);
+  }
+
+  code {
+    padding: 0.1rem 0.25rem;
+    border-radius: 0.25rem;
+    background: var(--surface);
+    font-size: 0.85em;
+  }
+
+  pre {
+    margin: 0.65rem 0;
+    padding: 0.7rem;
+    border: 1px solid var(--border);
+    border-radius: 0.5rem;
+    background: var(--surface);
+    overflow-x: auto;
+  }
+
+  pre code {
+    padding: 0;
+    background: transparent;
+  }
+
+  table {
+    display: block;
+    max-width: 100%;
+    margin: 0.65rem 0;
+    border-collapse: collapse;
+    overflow-x: auto;
+  }
+
+  th,
+  td {
+    padding: 0.35rem 0.55rem;
+    border: 1px solid var(--border);
+    text-align: left;
+  }
+
+  > :first-child {
+    margin-top: 0;
+  }
+  > :last-child {
+    margin-bottom: 0;
+  }
 `;
 
 export const PlanPreview = styled.div`

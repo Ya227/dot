@@ -98,6 +98,16 @@ export interface AiPlanProposal {
   };
 }
 
+export interface ChatMessage {
+  id: string;
+  role: "assistant" | "user";
+  text: string;
+  plan?: AiPlanDraftStage[];
+  proposalId?: string;
+  expiresAt?: string;
+  confirmed?: boolean;
+}
+
 export const getApiErrorMessage = (error: unknown, fallback: string): string => {
   if (typeof error !== "object" || error === null) {
     return fallback;
@@ -139,7 +149,7 @@ const isDreamArray = (value: unknown): value is Dream[] =>
 export const dreamsApi = createApi({
   reducerPath: "dreamsApi",
   baseQuery: baseQueryWithReauth,
-  tagTypes: ["Dream", "Plan"],
+  tagTypes: ["Dream", "Plan", "Chat"],
   keepUnusedDataFor: 60,
   endpoints: (builder) => ({
     getDreams: builder.query<Dream[], void>({
@@ -163,6 +173,41 @@ export const dreamsApi = createApi({
       providesTags: (_dream, _error, id) => [
         { type: "Dream", id },
         { type: "Plan", id },
+      ],
+    }),
+    getDreamChat: builder.query<ChatMessage[], string>({
+      query: (dreamId) => `dreams/${dreamId}/chat`,
+      providesTags: (_result, _error, id) => [{ type: "Chat", id }],
+    }),
+    importChatHistory: builder.mutation<ChatMessage[], { dreamId: string; messages: unknown[] }>({
+      query: ({ dreamId, messages }) => ({
+        url: `dreams/${dreamId}/chat/import`,
+        method: "POST",
+        body: { messages },
+      }),
+      invalidatesTags: (_result, _error, { dreamId }) => [{ type: "Chat", id: dreamId }],
+    }),
+    sendChatMessage: builder.mutation<ChatMessage[], { dreamId: string; instruction: string }>({
+      query: ({ dreamId, instruction }) => ({
+        url: `dreams/${dreamId}/chat/messages`,
+        method: "POST",
+        body: { instruction },
+      }),
+      invalidatesTags: (_result, _error, { dreamId }) => [{ type: "Chat", id: dreamId }],
+    }),
+    confirmChatPlan: builder.mutation<
+      ChatMessage[],
+      { dreamId: string; proposalId: string; messageId: string }
+    >({
+      query: ({ dreamId, proposalId, messageId }) => ({
+        url: `dreams/${dreamId}/chat/proposals/${proposalId}/confirm`,
+        method: "POST",
+        body: { messageId },
+      }),
+      invalidatesTags: (_result, _error, { dreamId }) => [
+        { type: "Chat", id: dreamId },
+        { type: "Dream", id: dreamId },
+        { type: "Plan", id: dreamId },
       ],
     }),
     createDream: builder.mutation<Dream, CreateDreamInput>({
@@ -361,6 +406,10 @@ export const dreamsApi = createApi({
 export const {
   useGetDreamsQuery,
   useGetDreamQuery,
+  useGetDreamChatQuery,
+  useImportChatHistoryMutation,
+  useSendChatMessageMutation,
+  useConfirmChatPlanMutation,
   useCreateDreamMutation,
   useUpdateDreamMutation,
   useDeleteDreamMutation,
