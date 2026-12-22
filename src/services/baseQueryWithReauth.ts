@@ -48,7 +48,7 @@ const refreshAccessToken = async (
       }
       return {
         token: null,
-        sessionExpired: "error" in result && result.error.status === 401,
+        sessionExpired: "error" in result && result.error?.status === 401,
       };
     });
   }
@@ -75,7 +75,7 @@ export const baseQueryWithReauth: BaseQueryFn<string | FetchArgs, unknown, unkno
   const result = await rawBaseQuery(args, api, extraOptions);
   if (
     !("error" in result) ||
-    result.error.status !== 401 ||
+    result.error?.status !== 401 ||
     !getAccessToken() ||
     api.endpoint === "login" ||
     api.endpoint === "register"
