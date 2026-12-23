@@ -304,9 +304,54 @@ export const SideBtn = styled.button`
     background: ${palette.accentSoft};
     color: ${palette.accent};
   }
+  &:disabled {
+    opacity: 0.6;
+    cursor: default;
+  }
 `;
 
-export const SideUploadLabel = styled.label`
+export const SideSaveButton = styled.button`
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-top: 6px;
+  padding: 11px 12px;
+  border: 1px solid #b9dfc0;
+  border-radius: 10px;
+  background: #dff2e3;
+  color: #285d37;
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 700;
+  transition:
+    border-color 0.15s,
+    background 0.15s;
+  &:hover:not(:disabled) {
+    border-color: #9dcda7;
+    background: #d2ebd8;
+  }
+  &:disabled {
+    opacity: 0.6;
+    cursor: default;
+  }
+`;
+
+export const BoardStatus = styled.div<{ $success?: boolean }>`
+  color: ${(p) => (p.$success ? "#285d37" : "#a33d3d")};
+  font-size: 11px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+  button {
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: ${palette.accent};
+    text-decoration: underline;
+    cursor: pointer;
+  }
+`;
+
+export const SideUploadLabel = styled.label<{ $disabled?: boolean }>`
   display: flex;
   align-items: center;
   gap: 8px;
@@ -314,7 +359,8 @@ export const SideUploadLabel = styled.label`
   border: 1px solid ${palette.line};
   border-radius: 10px;
   background: ${palette.surface};
-  cursor: pointer;
+  cursor: ${(p) => (p.$disabled ? "default" : "pointer")};
+  opacity: ${(p) => (p.$disabled ? 0.6 : 1)};
   font-size: 13px;
   font-weight: 600;
   color: ${palette.ink};
