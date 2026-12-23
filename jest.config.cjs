@@ -72,6 +72,7 @@ module.exports = {
         "<rootDir>/tests/unit/dream-agent.test.js",
         "<rootDir>/tests/unit/dream-chat-controller.test.js",
         "<rootDir>/tests/unit/dream-chat.test.js",
+        "<rootDir>/tests/unit/dream-board-controller.test.js",
         "<rootDir>/tests/unit/habit-controller.test.js",
         "<rootDir>/tests/unit/jwt.test.js",
         "<rootDir>/tests/unit/manual-plan.test.js",

@@ -12,6 +12,27 @@ export interface Dream {
   dream_status: DreamStatus;
 }
 
+export type DreamBoardShape = "rectangle" | "circle" | "triangle" | "star" | "pentagon" | "none";
+
+export interface DreamBoardItem {
+  id: string;
+  type: "photo" | "sticker" | "link";
+  content: string;
+  title?: string;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  color?: string;
+  textColor?: string;
+  shape?: DreamBoardShape;
+}
+
+export interface DreamBoard {
+  items: DreamBoardItem[];
+  isSaved: boolean;
+}
+
 export type DreamStatus = "not_started" | "active" | "completed";
 
 export interface PlanTask {
@@ -149,7 +170,7 @@ const isDreamArray = (value: unknown): value is Dream[] =>
 export const dreamsApi = createApi({
   reducerPath: "dreamsApi",
   baseQuery: baseQueryWithReauth,
-  tagTypes: ["Dream", "Plan", "Chat"],
+  tagTypes: ["Dream", "Plan", "Chat", "DreamBoard"],
   keepUnusedDataFor: 60,
   endpoints: (builder) => ({
     getDreams: builder.query<Dream[], void>({
@@ -174,6 +195,20 @@ export const dreamsApi = createApi({
         { type: "Dream", id },
         { type: "Plan", id },
       ],
+    }),
+    getDreamBoard: builder.query<DreamBoard, string>({
+      query: (id) => `dreams/${id}/board`,
+      providesTags: (_items, _error, id) => [{ type: "DreamBoard", id }],
+    }),
+    saveDreamBoard: builder.mutation<
+      DreamBoard,
+      { dreamId: string; items: DreamBoardItem[] }
+    >({
+      query: ({ dreamId, items }) => ({
+        url: `dreams/${dreamId}/board`,
+        method: "PUT",
+        body: { items },
+      }),
     }),
     getDreamChat: builder.query<ChatMessage[], string>({
       query: (dreamId) => `dreams/${dreamId}/chat`,
@@ -406,6 +441,8 @@ export const dreamsApi = createApi({
 export const {
   useGetDreamsQuery,
   useGetDreamQuery,
+  useGetDreamBoardQuery,
+  useSaveDreamBoardMutation,
   useGetDreamChatQuery,
   useImportChatHistoryMutation,
   useSendChatMessageMutation,
