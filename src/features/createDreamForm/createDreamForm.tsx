@@ -1,6 +1,8 @@
 import React, { useEffect, useRef, useState } from "react";
 
 import * as S from "./createDreamForm.styles";
+import CustomCalendar from "../../components/customCalendar/customCalendar";
+import CustomSelector from "../../components/customSelector/customSelector";
 import {
   Dream,
   DreamStatus,
@@ -239,33 +241,42 @@ export const CreateDreamForm: React.FC<CreateDreamFormProps> = ({ dream, onSubmi
 
         <S.FormGroup>
           <S.Label htmlFor="dream_status">Статус мечты</S.Label>
-          <S.StatusSelect
+          <CustomSelector
             id="dream_status"
-            name="dream_status"
             value={formData.dream_status}
-            onChange={(event) => {
-              const status = event.target.value;
+            ariaLabel="Статус мечты"
+            options={[
+              { value: "not_started", label: "Не начат" },
+              { value: "active", label: "Активен" },
+              { value: "completed", label: "Завершен" },
+            ]}
+            onChange={(status) => {
               if (status === "not_started" || status === "active" || status === "completed") {
                 setFormData((previous) => ({ ...previous, dream_status: status }));
               }
               setIsSubmitted(false);
             }}
-          >
-            <option value="not_started">Не начат</option>
-            <option value="active">Активен</option>
-            <option value="completed">Завершен</option>
-          </S.StatusSelect>
+          />
         </S.FormGroup>
 
         {/* Дедлайн */}
         <S.FormGroup>
           <S.Label htmlFor="deadline">Планируемая дата достижения</S.Label>
-          <S.Input
+          <CustomCalendar
             id="deadline"
             name="deadline"
-            type="date"
             value={formData.deadline}
-            onChange={handleInputChange}
+            ariaLabel="Планируемая дата достижения"
+            theme="purple"
+            placeholder="Выберите планируемую дату"
+            onChange={(deadline) => {
+              setFormData((previous) => ({ ...previous, deadline }));
+              setSubmitError("");
+              setIsSubmitted(false);
+              if (errors.deadline) {
+                setErrors((previous) => ({ ...previous, deadline: "" }));
+              }
+            }}
             hasError={!!errors.deadline}
           />
           {errors.deadline && <S.ErrorMessage>{errors.deadline}</S.ErrorMessage>}

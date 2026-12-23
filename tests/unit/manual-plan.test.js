@@ -16,7 +16,7 @@ const draft = {
   stages: [{ title: "Этап", tasks: [{ title: "Задача", deadline: "2026-12-20" }] }],
 };
 
-const mockClient = ({ existingStages = [], taskError } = {}) => {
+const mockClient = ({ existingStages = [], existingTasks = [], taskError } = {}) => {
   const client = {
     query: jest.fn(async (sql) => {
       const statement = sql.trim();
@@ -24,9 +24,24 @@ const mockClient = ({ existingStages = [], taskError } = {}) => {
       if (statement.includes("FROM plan_stages") && statement.startsWith("SELECT")) {
         return { rows: existingStages };
       }
+      if (statement.includes("FROM plan_tasks") && statement.startsWith("SELECT")) {
+        return { rows: existingTasks };
+      }
       if (statement.startsWith("INSERT INTO plan_stages")) return { rows: [{ id: stageId }] };
       if (statement.startsWith("INSERT INTO plan_tasks") && taskError) throw taskError;
-      return { rows: [] };
+      if (
+        ["BEGIN", "COMMIT", "ROLLBACK"].includes(statement) ||
+        [
+          "INSERT INTO plan_tasks",
+          "UPDATE plan_tasks",
+          "UPDATE plan_stages",
+          "UPDATE dreams",
+          "DELETE FROM plan_tasks",
+          "DELETE FROM plan_stages",
+        ].some((prefix) => statement.startsWith(prefix))
+      )
+        return { rows: [] };
+      throw new Error(`Unexpected SQL statement: ${statement}`);
     }),
     release: jest.fn(),
   };
@@ -73,6 +88,47 @@ describe("Ручное сохранение плана", () => {
     expect(client.query).not.toHaveBeenCalledWith("COMMIT");
     expect(client.query).toHaveBeenLastCalledWith("ROLLBACK");
     expect(client.release).toHaveBeenCalledWith(false);
+  });
+
+  it("сохраняет выполненную задачу при ручном редактировании и пересчитывает прогресс", async () => {
+    const taskId = "00000000-0000-4000-8000-000000000004";
+    const stage = { id: stageId, updated_at: "2026-12-01" };
+    const task = { id: taskId, stage_id: stageId, is_completed: true, updated_at: "2026-12-02" };
+    const client = mockClient({ existingStages: [stage], existingTasks: [task] });
+    await saveManualPlan(dreamId, userId, {
+      baseline: [
+        { id: stageId, updated_at: stage.updated_at },
+        { id: taskId, updated_at: task.updated_at },
+      ],
+      stages: [
+        {
+          id: stageId,
+          title: "Обновлённый этап",
+          tasks: [{ id: taskId, title: "Готовая задача" }, { title: "Новая задача" }],
+        },
+      ],
+    });
+    expect(client.query).toHaveBeenCalledWith(
+      expect.stringContaining("UPDATE plan_tasks SET title"),
+      ["Готовая задача", null, 1, taskId],
+    );
+    expect(client.query).toHaveBeenCalledWith(expect.stringContaining("INSERT INTO plan_tasks"), [
+      stageId,
+      "Новая задача",
+      null,
+      2,
+      undefined,
+      false,
+    ]);
+    expect(client.query).toHaveBeenCalledWith(
+      expect.stringContaining("UPDATE plan_stages SET title"),
+      ["Обновлённый этап", 1, 50, "in_progress", stageId],
+    );
+    expect(client.query).toHaveBeenCalledWith(
+      expect.stringContaining("UPDATE dreams SET progress"),
+      [50, dreamId],
+    );
+    expect(client.query).toHaveBeenLastCalledWith("COMMIT");
   });
 
   it("отклоняет устаревший черновик до записи", async () => {

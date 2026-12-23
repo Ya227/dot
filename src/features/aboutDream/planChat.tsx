@@ -1,36 +1,39 @@
 import React, { FormEvent, useEffect, useRef, useState } from "react";
 
+import ReactMarkdown from "react-markdown";
+import remarkGfm from "remark-gfm";
+
 import * as S from "./planChat.styles";
 import {
-  AiPlanProposal,
-  AiPlanDraftStage,
+  ChatMessage,
   getApiErrorMessage,
-  useConfirmAiPlanMutation,
-  useGenerateAiPlanMutation,
-  useReviseAiPlanMutation,
+  useConfirmChatPlanMutation,
+  useGetDreamChatQuery,
+  useImportChatHistoryMutation,
+  useSendChatMessageMutation,
 } from "../../services/dreamsApi";
-
-interface ChatMessage {
-  id: number;
-  role: "assistant" | "user";
-  text: string;
-  plan?: AiPlanDraftStage[];
-  proposalId?: string;
-  expiresAt?: string;
-  confirmed?: boolean;
-}
 
 interface PlanChatProps {
   dreamId: string;
   dreamTitle: string;
-  hasSavedPlan: boolean;
   aiLocked: boolean;
   onAiAccessChange: () => void;
   visible: boolean;
 }
 
 const getWelcomeMessage = (dreamTitle: string) =>
-  `Привет! Я помогу превратить мечту «${dreamTitle}» в понятный план. Расскажите, чего хотите достичь, к какому сроку и какие ограничения важно учесть.`;
+  `Привет! Помогу с мечтой «${dreamTitle}». Можете попросить составить план, задать вопрос или найти необходимые материалы и товары.`;
+
+const renderMessage = (text: string) =>
+  text.split(/(https:\/\/[^\s<>"]+)/g).map((part, index) =>
+    part.startsWith("https://") ? (
+      <a key={index} href={part} target="_blank" rel="noopener noreferrer">
+        {part}
+      </a>
+    ) : (
+      part
+    ),
+  );
 
 const formatDeadline = (deadline: string | null) => {
   if (!deadline) return null;
@@ -43,264 +46,101 @@ const formatDeadline = (deadline: string | null) => {
   }).format(date);
 };
 
-const isProposalExpired = (error: unknown) =>
-  typeof error === "object" &&
-  error !== null &&
-  "data" in error &&
-  typeof error.data === "object" &&
-  error.data !== null &&
-  "code" in error.data &&
-  error.data.code === "PLAN_PROPOSAL_EXPIRED";
-
-const isFreeAiDreamLimitReached = (error: unknown) =>
-  typeof error === "object" &&
-  error !== null &&
-  "data" in error &&
-  typeof error.data === "object" &&
-  error.data !== null &&
-  "code" in error.data &&
-  error.data.code === "AI_FREE_DREAM_LIMIT_REACHED";
-
-const isPersistedPlan = (value: unknown): value is AiPlanDraftStage[] =>
-  Array.isArray(value) &&
-  value.every(
-    (stage) =>
-      typeof stage === "object" &&
-      stage !== null &&
-      "title" in stage &&
-      typeof stage.title === "string" &&
-      "tasks" in stage &&
-      Array.isArray(stage.tasks) &&
-      stage.tasks.every(
-        (task) =>
-          typeof task === "object" &&
-          task !== null &&
-          "title" in task &&
-          typeof task.title === "string" &&
-          "description" in task &&
-          (task.description === null || typeof task.description === "string") &&
-          "deadline" in task &&
-          (task.deadline === null || typeof task.deadline === "string"),
-      ),
-  );
-
-const isPersistedChatMessage = (value: unknown): value is ChatMessage => {
-  if (typeof value !== "object" || value === null) return false;
-  const record = value as Record<string, unknown>;
-  const hasProposalFields = "proposalId" in record || "expiresAt" in record;
-  const validProposalFields =
-    !hasProposalFields ||
-    (typeof record.proposalId === "string" &&
-      typeof record.expiresAt === "string" &&
-      Number.isFinite(Date.parse(record.expiresAt)));
-
-  return (
-    typeof record.id === "number" &&
-    Number.isInteger(record.id) &&
-    (record.role === "assistant" || record.role === "user") &&
-    typeof record.text === "string" &&
-    (!("plan" in record) || isPersistedPlan(record.plan)) &&
-    validProposalFields &&
-    (!("confirmed" in record) || typeof record.confirmed === "boolean")
-  );
-};
-
 export const PlanChat: React.FC<PlanChatProps> = ({
   dreamId,
   dreamTitle,
-  hasSavedPlan,
   aiLocked,
   onAiAccessChange,
   visible,
 }) => {
-  const storageKey = `dot.aiChatHistory.${dreamId}`;
-  const [messages, setMessages] = useState<ChatMessage[]>([
-    { id: 1, role: "assistant", text: getWelcomeMessage(dreamTitle) },
-  ]);
-  const [historyLoaded, setHistoryLoaded] = useState(false);
-  const [historyError, setHistoryError] = useState<string | null>(null);
+  const {
+    currentData: history,
+    isError,
+    refetch,
+  } = useGetDreamChatQuery(dreamId, {
+    skip: !visible,
+    refetchOnMountOrArgChange: true,
+  });
+  const [sendMessage, { isLoading: isGenerating }] = useSendChatMessageMutation();
+  const [confirmPlan, { isLoading: isConfirming }] = useConfirmChatPlanMutation();
+  const [importHistory] = useImportChatHistoryMutation();
+  const [migrationState, setMigrationState] = useState<"waiting" | "running" | "done" | "error">(
+    "waiting",
+  );
   const [input, setInput] = useState("");
-  const [activeProposalId, setActiveProposalId] = useState<string | null>(null);
-  const [activeDraftMessageId, setActiveDraftMessageId] = useState<number | null>(null);
-  const [savedPlanExists, setSavedPlanExists] = useState(hasSavedPlan);
-  const [isGenerating, setIsGenerating] = useState(false);
-  const [isConfirming, setIsConfirming] = useState(false);
-  const nextMessageId = useRef(2);
+  const [pendingMessage, setPendingMessage] = useState<string | null>(null);
+  const [requestError, setRequestError] = useState<string | null>(null);
   const messageEndRef = useRef<HTMLDivElement>(null);
-  const [generatePlan] = useGenerateAiPlanMutation();
-  const [revisePlan] = useReviseAiPlanMutation();
-  const [confirmPlan] = useConfirmAiPlanMutation();
+  const historyLoaded =
+    history !== undefined && migrationState !== "waiting" && migrationState !== "running";
+  const messages: ChatMessage[] = [
+    { id: "welcome", role: "assistant", text: getWelcomeMessage(dreamTitle) },
+    ...(history ?? []),
+    ...(pendingMessage ? [{ id: "pending", role: "user" as const, text: pendingMessage }] : []),
+  ];
+  const activeDraft = history?.find(
+    (message) =>
+      message.proposalId && message.expiresAt && Date.parse(message.expiresAt) > Date.now(),
+  );
 
   useEffect(() => {
-    try {
-      const savedHistory = window.localStorage.getItem(storageKey);
-      if (savedHistory) {
-        const parsed: unknown = JSON.parse(savedHistory);
-        if (!Array.isArray(parsed) || !parsed.every(isPersistedChatMessage)) {
-          throw new Error("Saved chat history has an invalid format");
+    if (!visible || history === undefined || migrationState !== "waiting") return;
+    if (history.length > 0) {
+      setMigrationState("done");
+      return;
+    }
+    const storageKey = `dot.aiChatHistory.${dreamId}`;
+    const migrate = async () => {
+      try {
+        const stored = window.localStorage.getItem(storageKey);
+        if (!stored) {
+          setMigrationState("done");
+          return;
         }
-        if (parsed.length > 0) {
-          setMessages(parsed);
-          nextMessageId.current =
-            parsed.reduce((maximum, message) => Math.max(maximum, message.id), 0) + 1;
-          const pendingDraft = [...parsed]
-            .reverse()
-            .find(
-              (message) =>
-                message.role === "assistant" &&
-                Boolean(message.plan) &&
-                Boolean(message.proposalId) &&
-                !message.confirmed &&
-                typeof message.expiresAt === "string" &&
-                Date.parse(message.expiresAt) > Date.now(),
-            );
-          if (pendingDraft?.proposalId) {
-            setActiveProposalId(pendingDraft.proposalId);
-            setActiveDraftMessageId(pendingDraft.id);
-          }
-        }
+        const parsed: unknown = JSON.parse(stored);
+        if (!Array.isArray(parsed)) throw new Error("Invalid legacy history");
+        const previousMessages = parsed.filter((message) => message?.id !== 1);
+        setMigrationState("running");
+        if (previousMessages.length)
+          await importHistory({ dreamId, messages: previousMessages }).unwrap();
+        window.localStorage.removeItem(storageKey);
+        setMigrationState("done");
+      } catch {
+        setMigrationState("error");
       }
-    } catch (error) {
-      console.error("Не удалось загрузить историю чата:", error);
-      setHistoryError("Не удалось загрузить сохранённую историю чата.");
-    } finally {
-      setHistoryLoaded(true);
-    }
-  }, [storageKey]);
-
-  useEffect(() => {
-    if (!historyLoaded) return;
-
-    try {
-      const persistedMessages: ChatMessage[] = messages.map((message) => {
-        const isActiveDraft =
-          message.id === activeDraftMessageId &&
-          message.proposalId === activeProposalId &&
-          !message.confirmed;
-        return {
-          id: message.id,
-          role: message.role,
-          text: message.text,
-          ...(message.plan ? { plan: message.plan } : {}),
-          ...(message.confirmed !== undefined ? { confirmed: message.confirmed } : {}),
-          ...(isActiveDraft && message.proposalId && message.expiresAt
-            ? { proposalId: message.proposalId, expiresAt: message.expiresAt }
-            : {}),
-        };
-      });
-      window.localStorage.setItem(storageKey, JSON.stringify(persistedMessages));
-      setHistoryError(null);
-    } catch (error) {
-      console.error("Не удалось сохранить историю чата:", error);
-      setHistoryError("Не удалось сохранить историю чата в этом браузере.");
-    }
-  }, [activeDraftMessageId, activeProposalId, historyLoaded, messages, storageKey]);
-
-  useEffect(() => {
-    setSavedPlanExists(hasSavedPlan);
-  }, [hasSavedPlan]);
+    };
+    void migrate();
+  }, [dreamId, history, importHistory, migrationState, visible]);
 
   useEffect(() => {
     messageEndRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
-  }, [messages, isGenerating, visible]);
-
-  const appendMessage = (message: Omit<ChatMessage, "id">) => {
-    const id = nextMessageId.current;
-    nextMessageId.current += 1;
-    setMessages((current) => [...current, { ...message, id }]);
-    return id;
-  };
+  }, [history, pendingMessage, isGenerating, visible]);
 
   const submitMessage = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const instruction = input.trim();
     if (!instruction || !historyLoaded || aiLocked || isGenerating || isConfirming) return;
-
-    appendMessage({ role: "user", text: instruction });
     setInput("");
-    setIsGenerating(true);
-    let initialProposal: AiPlanProposal | undefined;
+    setPendingMessage(instruction);
+    setRequestError(null);
     try {
-      let proposal: AiPlanProposal;
-      if (activeProposalId || savedPlanExists) {
-        proposal = await revisePlan({
-          dreamId,
-          instruction,
-          ...(activeProposalId ? { proposalId: activeProposalId } : {}),
-        }).unwrap();
-      } else {
-        initialProposal = await generatePlan(dreamId).unwrap();
-        proposal = await revisePlan({
-          dreamId,
-          instruction,
-          proposalId: initialProposal.proposalId,
-        }).unwrap();
-      }
-      const messageId = appendMessage({
-        role: "assistant",
-        text: "Подготовил предварительный вариант. Как вам? Одобрите план или напишите, какие изменения внести.",
-        plan: proposal.plan.stages,
-        proposalId: proposal.proposalId,
-        expiresAt: proposal.expiresAt,
-      });
-      setActiveProposalId(proposal.proposalId);
-      setActiveDraftMessageId(messageId);
-      onAiAccessChange();
+      await sendMessage({ dreamId, instruction }).unwrap();
     } catch (error) {
-      if (initialProposal || isFreeAiDreamLimitReached(error)) {
-        onAiAccessChange();
-      }
-      if (initialProposal) {
-        const messageId = appendMessage({
-          role: "assistant",
-          text: "Предварительный план готов, но не удалось применить к нему ваше сообщение. Его можно оставить или отправить правки ещё раз.",
-          plan: initialProposal.plan.stages,
-          proposalId: initialProposal.proposalId,
-          expiresAt: initialProposal.expiresAt,
-        });
-        setActiveProposalId(initialProposal.proposalId);
-        setActiveDraftMessageId(messageId);
-      }
-      if (isProposalExpired(error)) {
-        setActiveProposalId(null);
-        setActiveDraftMessageId(null);
-      }
-      appendMessage({
-        role: "assistant",
-        text: getApiErrorMessage(error, "Не удалось подготовить план. Попробуйте ещё раз."),
-      });
+      setRequestError(
+        getApiErrorMessage(error, "Не удалось отправить сообщение. Попробуйте ещё раз."),
+      );
     } finally {
-      setIsGenerating(false);
+      setPendingMessage(null);
+      onAiAccessChange();
     }
   };
 
-  const approvePlan = async (proposalId: string, messageId: number) => {
-    setIsConfirming(true);
+  const approvePlan = async (proposalId: string, messageId: string) => {
+    setRequestError(null);
     try {
-      await confirmPlan({ dreamId, proposalId }).unwrap();
-      setSavedPlanExists(true);
-      setMessages((current) =>
-        current.map((message) =>
-          message.id === messageId ? { ...message, confirmed: true } : message,
-        ),
-      );
-      setActiveProposalId(null);
-      setActiveDraftMessageId(null);
-      appendMessage({
-        role: "assistant",
-        text: "План одобрен и сохранён. Он уже доступен во вкладке «План». Если захотите что-то поменять, напишите мне.",
-      });
+      await confirmPlan({ dreamId, proposalId, messageId }).unwrap();
     } catch (error) {
-      if (isProposalExpired(error)) {
-        setActiveProposalId(null);
-        setActiveDraftMessageId(null);
-      }
-      appendMessage({
-        role: "assistant",
-        text: getApiErrorMessage(error, "Не удалось сохранить план. Попробуйте ещё раз."),
-      });
-    } finally {
-      setIsConfirming(false);
+      setRequestError(getApiErrorMessage(error, "Не удалось сохранить план. Попробуйте ещё раз."));
     }
   };
 
@@ -310,16 +150,43 @@ export const PlanChat: React.FC<PlanChatProps> = ({
         <S.ChatAvatar aria-hidden="true">✦</S.ChatAvatar>
         <S.ChatHeaderInfo>
           <strong>Dot — помощник по мечте</strong>
-          <span>Обсудите и составьте план для вашей мечты «{dreamTitle}»</span>
+          <span>Обсудите мечту «{dreamTitle}», найдите ресурсы и составьте план</span>
         </S.ChatHeaderInfo>
         <S.MobileHide aria-hidden="true">● На связи</S.MobileHide>
       </S.ChatHeader>
 
       <S.ChatBody aria-live="polite">
+        {history === undefined && !isError && (
+          <S.TypingMessage>Загружаю историю...</S.TypingMessage>
+        )}
         {messages.map((message) => (
           <React.Fragment key={message.id}>
             <S.MessageRow $user={message.role === "user"}>
-              <S.MessageBubble $user={message.role === "user"}>{message.text}</S.MessageBubble>
+              <S.MessageBubble $user={message.role === "user"}>
+                {message.role === "assistant" ? (
+                  <S.MarkdownBody>
+                    <ReactMarkdown
+                      remarkPlugins={[remarkGfm]}
+                      skipHtml
+                      disallowedElements={["img"]}
+                      components={{
+                        a: ({ href, children }) =>
+                          href && /^https?:\/\//i.test(href) ? (
+                            <a href={href} target="_blank" rel="noopener noreferrer">
+                              {children}
+                            </a>
+                          ) : (
+                            <span>{children}</span>
+                          ),
+                      }}
+                    >
+                      {message.text}
+                    </ReactMarkdown>
+                  </S.MarkdownBody>
+                ) : (
+                  renderMessage(message.text)
+                )}
+              </S.MessageBubble>
             </S.MessageRow>
             {message.plan && (
               <S.PlanPreview>
@@ -348,15 +215,14 @@ export const PlanChat: React.FC<PlanChatProps> = ({
                 <S.PlanActions>
                   {message.confirmed ? (
                     <span>План сохранён и доступен во вкладке «План»</span>
-                  ) : message.id === activeDraftMessageId &&
-                    activeProposalId === message.proposalId ? (
+                  ) : message.id === activeDraft?.id ? (
                     <>
                       <span>
                         План пока не сохранён. Одобрите его или напишите нужные исправления.
                       </span>
                       <S.ConfirmButton
                         type="button"
-                        disabled={isConfirming}
+                        disabled={isConfirming || isGenerating}
                         onClick={() =>
                           message.proposalId && void approvePlan(message.proposalId, message.id)
                         }
@@ -372,14 +238,14 @@ export const PlanChat: React.FC<PlanChatProps> = ({
             )}
           </React.Fragment>
         ))}
-        {isGenerating && <S.TypingMessage>Составляю план...</S.TypingMessage>}
+        {isGenerating && <S.TypingMessage>Готовлю ответ...</S.TypingMessage>}
         <div ref={messageEndRef} />
       </S.ChatBody>
 
       <S.ChatForm onSubmit={(event) => void submitMessage(event)}>
         <S.ChatInput
           aria-label="Ваше сообщение"
-          placeholder="Расскажите подробнее о мечте или напишите, какие изменения внести в план..."
+          placeholder="Задайте вопрос, попросите найти ресурсы или составить план..."
           value={input}
           onChange={(event) => setInput(event.target.value)}
           onKeyDown={(event) => {
@@ -389,6 +255,7 @@ export const PlanChat: React.FC<PlanChatProps> = ({
             }
           }}
           disabled={!historyLoaded || aiLocked || isGenerating || isConfirming}
+          maxLength={2000}
           rows={2}
         />
         <S.SendButton
@@ -414,10 +281,28 @@ export const PlanChat: React.FC<PlanChatProps> = ({
       </S.ChatForm>
       <S.ChatHint>
         {aiLocked
-          ? "Бесплатный ИИ уже используется для другой мечты. Оформите Pro, чтобы продолжить создавать планы с ИИ."
+          ? "Бесплатный ИИ уже используется для другой мечты. Оформите Pro, чтобы продолжить общение с ИИ."
           : "Enter — отправить, Shift + Enter — новая строка. План сохраняется только после одобрения."}
       </S.ChatHint>
-      {historyError && <S.ChatHint role="alert">{historyError}</S.ChatHint>}
+      {isError && (
+        <S.ChatHint role="alert">
+          Не удалось загрузить историю чата.{" "}
+          <button type="button" onClick={() => void refetch()}>
+            Повторить
+          </button>
+        </S.ChatHint>
+      )}
+      {requestError && history?.[history.length - 1]?.text !== requestError && (
+        <S.ChatHint role="alert">{requestError}</S.ChatHint>
+      )}
+      {migrationState === "error" && (
+        <S.ChatHint role="alert">
+          Не удалось перенести прежнюю переписку из браузера.{" "}
+          <button type="button" onClick={() => setMigrationState("waiting")}>
+            Повторить перенос
+          </button>
+        </S.ChatHint>
+      )}
     </S.ChatSection>
   );
 };

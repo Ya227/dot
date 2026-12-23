@@ -12,6 +12,21 @@ const fadeIn = keyframes`
   }
 `;
 
+const spin = keyframes`
+  to {
+    transform: rotate(360deg);
+  }
+`;
+
+export const ButtonSpinner = styled.span`
+  width: 16px;
+  height: 16px;
+  border: 2px solid rgba(91, 33, 182, 0.25);
+  border-top-color: #5b21b6;
+  border-radius: 50%;
+  animation: ${spin} 0.7s linear infinite;
+`;
+
 export const ModalBackdrop = styled.div`
   position: fixed;
   inset: 0;
@@ -22,6 +37,11 @@ export const ModalBackdrop = styled.div`
   padding: 24px;
   overflow-y: auto;
   background: rgba(17, 24, 39, 0.65);
+
+  @media (max-width: 520px) {
+    align-items: flex-start;
+    padding: 12px;
+  }
 `;
 
 export const FormContainer = styled.div`
@@ -35,13 +55,17 @@ export const FormContainer = styled.div`
   box-shadow: 0 10px 30px rgba(91, 33, 182, 0.25);
   color: #ffffff;
   animation: ${fadeIn} 0.35s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  max-height: calc(100dvh - 48px);
+  overflow-y: auto;
 
   * {
     box-sizing: border-box;
   }
 
   @media (max-width: 520px) {
-    padding: 24px;
+    max-height: calc(100dvh - 24px);
+    padding: 20px 16px;
+    border-radius: 18px;
   }
 `;
 
@@ -58,12 +82,20 @@ export const FormSubtitle = styled.p`
   color: rgba(255, 255, 255, 0.85);
   font-size: 14px;
   line-height: 1.4;
+
+  @media (max-width: 520px) {
+    margin-bottom: 20px;
+  }
 `;
 
 export const StyledForm = styled.form`
   display: flex;
   flex-direction: column;
   gap: 20px;
+
+  @media (max-width: 520px) {
+    gap: 16px;
+  }
 `;
 
 export const FormGroup = styled.div`
@@ -101,6 +133,7 @@ export const Input = styled.input<{ hasError?: boolean }>`
   }
 `;
 
+
 export const ErrorMessage = styled.span`
   margin-top: 4px;
   color: #fca5a5;
@@ -116,6 +149,11 @@ export const FormActions = styled.div`
 
   @media (max-width: 420px) {
     flex-direction: column-reverse;
+
+    button {
+      width: 100%;
+      min-height: 46px;
+    }
   }
 `;
 
@@ -133,9 +171,18 @@ export const CancelButton = styled.button`
   &:hover {
     background: rgba(255, 255, 255, 0.12);
   }
+
+  &:disabled {
+    cursor: wait;
+    opacity: 0.55;
+  }
 `;
 
 export const SubmitButton = styled.button`
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
   padding: 14px 24px;
   border: none;
   border-radius: 14px;
@@ -155,5 +202,11 @@ export const SubmitButton = styled.button`
 
   &:active {
     transform: translateY(0);
+  }
+
+  &:disabled {
+    cursor: wait;
+    opacity: 0.72;
+    transform: none;
   }
 `;

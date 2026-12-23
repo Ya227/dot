@@ -1,10 +1,20 @@
 import { Router } from "express";
 
+import { DreamChatController } from "../controllers/DreamChatController";
 import { PlanAiController } from "../controllers/PlanAiController";
 import { PlanController } from "../controllers/PlanController";
 import { authenticate } from "../middleware/auth";
 
 const router = Router();
+
+router.get("/dreams/:dreamId/chat", authenticate, DreamChatController.history);
+router.post("/dreams/:dreamId/chat/import", authenticate, DreamChatController.importHistory);
+router.post("/dreams/:dreamId/chat/messages", authenticate, DreamChatController.send);
+router.post(
+  "/dreams/:dreamId/chat/proposals/:proposalId/confirm",
+  authenticate,
+  DreamChatController.confirm,
+);
 
 router.put("/dreams/:dreamId/plan", authenticate, PlanController.save);
 

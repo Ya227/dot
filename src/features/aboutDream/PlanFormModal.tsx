@@ -1,6 +1,7 @@
 import React, { useRef, useState } from "react";
 
 import * as S from "./planDream.styles";
+import CustomCalendar from "../../components/customCalendar/customCalendar";
 import {
   getApiErrorMessage,
   PlanDraftStage,
@@ -119,13 +120,13 @@ export const PlanFormModal: React.FC<PlanFormModalProps> = ({
                   }
                   placeholder="Название пункта"
                 />
-                <S.DraftInput
+                <CustomCalendar
+                  theme="light"
+                  ariaLabel="Дата выполнения пункта"
                   disabled={saving}
-                  type="date"
                   value={task.deadline}
-                  onChange={(event) =>
-                    updateTask(stageIndex, taskIndex, "deadline", event.target.value)
-                  }
+                  placeholder="Дата"
+                  onChange={(deadline) => updateTask(stageIndex, taskIndex, "deadline", deadline)}
                 />
                 <S.DraftRemoveButton
                   type="button"

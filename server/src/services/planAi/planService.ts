@@ -61,7 +61,7 @@ export class PlanAiService {
     private readonly database: Pool = pool,
   ) {}
 
-  async generate(dreamId: string, userId: string) {
+  async generate(dreamId: string, userId: string, instruction?: string) {
     const dream = await DreamModel.findByIdWithPlanForUser(dreamId, userId);
     if (!dream) {
       throw new AppError("Мечта не найдена", 404, "DREAM_NOT_FOUND");
@@ -76,7 +76,7 @@ export class PlanAiService {
 
     const provider = this.providerFactory();
     await this.assertAiAccess(userId, dreamId);
-    const draft = parsePlanDraft(await provider.generatePlan(dream));
+    const draft = parsePlanDraft(await provider.generatePlan(dream, instruction));
     const proposal = await this.createRevisionProposal(
       dreamId,
       userId,
@@ -119,7 +119,13 @@ export class PlanAiService {
     return { ...proposal, plan: draft };
   }
 
-  async confirmRevision(dreamId: string, userId: string, proposalId: string) {
+  async confirmRevision(
+    dreamId: string,
+    userId: string,
+    proposalId: string,
+    onConfirmed?: (client: PoolClient) => Promise<void>,
+    expectedDraft?: PlanDraft,
+  ) {
     await this.withTransaction(async (client) => {
       await this.lockDream(client, dreamId, userId);
       const proposalResult = await client.query<PlanRevisionProposalRow>(
@@ -146,6 +152,13 @@ export class PlanAiService {
 
       await this.claimAiAccess(client, userId, dreamId);
       const draft = parsePlanDraft(proposal.draft);
+      if (expectedDraft && serializePlanDraft(draft) !== serializePlanDraft(expectedDraft)) {
+        throw new AppError(
+          "Предложение уже изменено; обновите чат",
+          409,
+          "PLAN_PROPOSAL_CHANGED_DURING_REVISION",
+        );
+      }
       const consumedResult = await client.query(
         `UPDATE plan_ai_proposals
          SET consumed_at = CURRENT_TIMESTAMP
@@ -157,6 +170,7 @@ export class PlanAiService {
         throw new AppError("Срок предложения плана истёк", 410, "PLAN_PROPOSAL_EXPIRED");
       }
       await this.applyRevisedPlan(client, dreamId, draft);
+      if (onConfirmed) await onConfirmed(client);
     });
 
     const savedDream = await DreamModel.findByIdWithPlanForUser(dreamId, userId);
@@ -313,9 +327,15 @@ export class PlanAiService {
     }
   }
 
-  private async assertAiAccess(userId: string, dreamId: string) {
+  async assertAiAccess(userId: string, dreamId: string) {
     await this.withTransaction(async (client) => {
       await this.checkAiAccess(client, userId, dreamId, false);
+    });
+  }
+
+  async claimChatAccess(userId: string, dreamId: string) {
+    await this.withTransaction(async (client) => {
+      await this.claimAiAccess(client, userId, dreamId);
     });
   }
 
@@ -344,11 +364,7 @@ export class PlanAiService {
       return;
     }
     if (access.free_ai_dream_id && access.free_ai_dream_id !== dreamId) {
-      throw new AppError(
-        AI_FREE_DREAM_LIMIT_MESSAGE,
-        403,
-        AI_FREE_DREAM_LIMIT_REACHED,
-      );
+      throw new AppError(AI_FREE_DREAM_LIMIT_MESSAGE, 403, AI_FREE_DREAM_LIMIT_REACHED);
     }
     if (claimFreeDream && !access.free_ai_dream_id) {
       await client.query(
