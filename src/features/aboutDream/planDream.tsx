@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from "react";
 
 import * as S from "./planDream.styles";
+import { AiBadge } from "../../components/aiBadge";
 import { getApiErrorMessage, PlanStage, useUpdateTaskMutation } from "../../services/dreamsApi";
 
 interface PlanDreamProps {
@@ -80,7 +81,6 @@ export const PlanDream: React.FC<PlanDreamProps> = ({
       pendingTaskIdRef.current = null;
       setPendingTaskId(null);
     }
-
   };
 
   const formatDeadline = (deadline: string | null) => {
@@ -173,7 +173,7 @@ export const PlanDream: React.FC<PlanDreamProps> = ({
                         />
                         <S.TaskTitle $completed={task.is_completed}>
                           {task.title}
-                          {task.is_ai_generated && <S.TaskAiBadge>ИИ</S.TaskAiBadge>}
+                          {task.is_ai_generated && <AiBadge>ИИ</AiBadge>}
                         </S.TaskTitle>
                         <S.TaskDeadline>{formatDeadline(task.deadline)}</S.TaskDeadline>
                       </S.TaskRow>

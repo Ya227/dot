@@ -1,12 +1,14 @@
 import React, { useState } from "react";
 
 import * as S from "./habitsList.styles";
+import { AiBadge } from "../../components/aiBadge";
 
 export interface HabitItem {
   id: string;
   title: string;
   completedCount: number;
   dreamId: string | null;
+  isAiGenerated?: boolean;
   dreamTitle?: string;
   dreamImageUrl?: string | null;
   /** 7 булевых значений: Пн, Вт, Ср, Чт, Пт, Сб, Вс */
@@ -126,6 +128,7 @@ export const HabitsList: React.FC<HabitsListProps> = ({
               <S.HabitTextGroup>
                 <S.HabitTitleRow>
                   <S.HabitTitle>{habit.title}</S.HabitTitle>
+                  {habit.isAiGenerated && <AiBadge>ИИ</AiBadge>}
                   {habit.dreamTitle && (
                     <S.DreamTag title={habit.dreamTitle}>
                       <S.DreamTagText>{habit.dreamTitle}</S.DreamTagText>
@@ -142,25 +145,25 @@ export const HabitsList: React.FC<HabitsListProps> = ({
                   disabled={deletingHabitId === habit.id}
                   onClick={() => onDeleteHabit(habit)}
                 >
-                    {deletingHabitId === habit.id ? (
-                      <S.DeleteSpinner />
-                    ) : (
-                      <svg
-                        width="14"
-                        height="14"
-                        viewBox="0 0 24 24"
-                        fill="none"
-                        stroke="currentColor"
-                        strokeWidth="2"
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                        aria-hidden="true"
-                      >
-                        <polyline points="3 6 5 6 21 6" />
-                        <path d="M19 6l-1 14H6L5 6" />
-                        <path d="M9 6V3h6v3" />
-                      </svg>
-                    )}
+                  {deletingHabitId === habit.id ? (
+                    <S.DeleteSpinner />
+                  ) : (
+                    <svg
+                      width="14"
+                      height="14"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="2"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      aria-hidden="true"
+                    >
+                      <polyline points="3 6 5 6 21 6" />
+                      <path d="M19 6l-1 14H6L5 6" />
+                      <path d="M9 6V3h6v3" />
+                    </svg>
+                  )}
                 </S.DeleteHabitButton>
               )}
             </S.HabitInfo>
@@ -180,13 +183,13 @@ export const HabitsList: React.FC<HabitsListProps> = ({
                     disabled={pendingDayKey === `${habit.id}:${dayIndex}`}
                     onClick={() => handleDayClick(habit.id, dayIndex)}
                   >
-                      {pendingDayKey === `${habit.id}:${dayIndex}` ? (
-                        <S.SmallSpinner />
-                      ) : completed ? (
-                        "✓"
-                      ) : (
-                        dayLabel
-                      )}
+                    {pendingDayKey === `${habit.id}:${dayIndex}` ? (
+                      <S.SmallSpinner />
+                    ) : completed ? (
+                      "✓"
+                    ) : (
+                      dayLabel
+                    )}
                   </S.DayToggleButton>
                 </S.DayCell>
               );

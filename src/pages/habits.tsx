@@ -8,14 +8,8 @@ import {
   HabitsActivityDashboard,
   DailyHabitActivityItem,
 } from "../features/habitsActivityDashboard/habitsActivityDashboard";
-import HabitsList, {
-  HabitDeleteDialog,
-  HabitItem,
-} from "../features/habitsList/habitsList";
-import {
-  getApiErrorMessage,
-  useGetDreamsQuery,
-} from "../services/dreamsApi";
+import HabitsList, { HabitDeleteDialog, HabitItem } from "../features/habitsList/habitsList";
+import { getApiErrorMessage, useGetDreamsQuery } from "../services/dreamsApi";
 import {
   useCreateHabitMutation,
   useDeleteHabitMutation,
@@ -25,7 +19,6 @@ import {
   useMarkHabitCompletionMutation,
   useRemoveHabitCompletionMutation,
 } from "../services/habitsApi";
-
 
 const PageContainer = styled.div`
   max-width: 1280px;
@@ -61,10 +54,7 @@ function Habits() {
   const [pendingDayKey, setPendingDayKey] = useState("");
 
   const { data: dreams = [] } = useGetDreamsQuery();
-  const {
-    data: serverHabits = [],
-    isLoading: isHabitsLoading,
-  } = useGetHabitsQuery();
+  const { data: serverHabits = [], isLoading: isHabitsLoading } = useGetHabitsQuery();
 
   const weekRange = useMemo(() => {
     const now = new Date();
@@ -118,6 +108,7 @@ function Habits() {
         title: habit.title,
         completedCount: completion?.completion_count ?? 0,
         dreamId: habit.dream_id,
+        isAiGenerated: habit.is_ai_generated,
         dreamTitle: dream?.title,
         dreamImageUrl: dream?.image_url,
         weekDays: Array.from({ length: 7 }, (_, index) => {
@@ -135,9 +126,7 @@ function Habits() {
 
   const dailyActivity = useMemo<DailyHabitActivityItem[]>(() => {
     if (!activity) return [];
-    const habitTitleById = new Map(
-      serverHabits.map((habit) => [habit.id, habit.title]),
-    );
+    const habitTitleById = new Map(serverHabits.map((habit) => [habit.id, habit.title]));
     return activity.daily_activity.map((item) => {
       const date = new Date(`${item.date}T12:00:00`);
       const completedHabitTitles = (monthCompletions?.habits ?? [])

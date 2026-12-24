@@ -113,6 +113,13 @@ export const ProductPrice = styled.strong`
   white-space: nowrap;
 `;
 
+export const StoreLinks = styled.div`
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  margin-bottom: 1rem;
+`;
+
 export const ProductLink = styled.a`
   padding: 0.5rem 0.75rem;
   border-radius: 0.6rem;

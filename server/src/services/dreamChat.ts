@@ -4,13 +4,14 @@ import pool from "../models/database";
 import { DreamModel } from "../models/Dream";
 import { parsePlanDraft } from "./planAi/planDraft";
 import { planAiService } from "./planAi/planService";
-import { PlanDraftStage } from "./planAi/types";
+import { PlanDraft, PlanDraftStage } from "./planAi/types";
 
 interface ChatMessage {
   id: string;
   role: "user" | "assistant";
   text: string;
   plan?: PlanDraftStage[];
+  habits?: string[];
   proposalId?: string;
   expiresAt?: string;
   confirmed?: boolean;
@@ -20,7 +21,7 @@ interface ChatRow {
   id: string;
   role: ChatMessage["role"];
   text: string;
-  plan: PlanDraftStage[] | null;
+  plan: PlanDraft | PlanDraftStage[] | null;
   proposal_id: string | null;
   proposal_draft: unknown;
   expires_at: Date | null;
@@ -77,22 +78,28 @@ async function loadMessages(dreamId: string, userId: string): Promise<ChatMessag
      ORDER BY m.id`,
     [dreamId, userId],
   );
-  const latestPlan = [...result.rows].reverse().find((row) => row.plan !== null);
+  const newestFirst = [...result.rows].reverse();
+  const habitsOnly = (row: ChatRow) =>
+    row.plan && !Array.isArray(row.plan) && row.plan.stages.length === 0;
+  const latestPlan = newestFirst.find((row) => row.plan && !habitsOnly(row));
+  const latestHabits = newestFirst.find(habitsOnly);
   return result.rows.map((row) => {
+    // Older messages stored only the array of stages.
+    const draft =
+      row.plan && parsePlanDraft(Array.isArray(row.plan) ? { stages: row.plan } : row.plan, true);
     const active =
-      row === latestPlan &&
+      (row === latestPlan || row === latestHabits) &&
       !row.confirmed &&
       !row.consumed_at &&
       row.proposal_id &&
       row.expires_at &&
       new Date(row.expires_at).getTime() > Date.now() &&
-      JSON.stringify(parsePlanDraft(row.proposal_draft).stages) ===
-        JSON.stringify(parsePlanDraft({ stages: row.plan }).stages);
+      JSON.stringify(parsePlanDraft(row.proposal_draft, true)) === JSON.stringify(draft);
     return {
       id: row.id,
       role: row.role,
       text: row.text,
-      ...(row.plan ? { plan: row.plan, confirmed: row.confirmed } : {}),
+      ...(draft ? { plan: draft.stages, habits: draft.habits, confirmed: row.confirmed } : {}),
       ...(active
         ? { proposalId: row.proposal_id!, expiresAt: new Date(row.expires_at!).toISOString() }
         : {}),
@@ -105,13 +112,20 @@ async function appendMessage(
   userId: string,
   role: ChatMessage["role"],
   text: string,
-  plan?: PlanDraftStage[],
+  plan?: PlanDraft,
   proposalId?: string,
 ) {
   await pool.query(
     `INSERT INTO dream_chat_messages (dream_id, user_id, role, text, plan, proposal_id)
      VALUES ($1, $2, $3, $4, $5::jsonb, $6)`,
-    [dreamId, userId, role, text, plan ? JSON.stringify(plan) : null, proposalId ?? null],
+    [
+      dreamId,
+      userId,
+      role,
+      text,
+      plan ? JSON.stringify(plan.habits ? plan : plan.stages) : null,
+      proposalId ?? null,
+    ],
   );
 }
 
@@ -160,8 +174,8 @@ export const dreamChatService = {
             );
             if (
               proposal.rows[0] &&
-              JSON.stringify(parsePlanDraft(proposal.rows[0].draft).stages) ===
-                JSON.stringify(message.plan)
+              JSON.stringify(parsePlanDraft(proposal.rows[0].draft, true)) ===
+                JSON.stringify({ stages: message.plan })
             ) {
               proposalId = message.proposal_id;
             }
@@ -219,7 +233,7 @@ export const dreamChatService = {
         userId,
         "assistant",
         reply.text,
-        reply.proposal?.plan.stages,
+        reply.proposal?.plan,
         reply.proposal?.proposalId,
       );
       return loadMessages(dreamId, userId);
@@ -255,11 +269,15 @@ export const dreamChatService = {
             [
               dreamId,
               userId,
-              "План одобрен и сохранён. Он уже доступен во вкладке «План». Если захотите что-то поменять, напишите мне.",
+              !message.plan?.length
+                ? "Готово! Привычки доступны в разделе «Привычки»."
+                : message.habits?.length
+                  ? "План сохранён во вкладке «План». Ежедневные привычки доступны в разделе «Привычки»."
+                  : "План одобрен и сохранён. Он уже доступен во вкладке «План». Если захотите что-то поменять, напишите мне.",
             ],
           );
         },
-        { stages: message.plan },
+        { stages: message.plan, habits: message.habits },
       );
       return loadMessages(dreamId, userId);
     });

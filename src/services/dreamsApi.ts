@@ -1,6 +1,27 @@
 import { createApi } from "@reduxjs/toolkit/query/react";
 
 import { baseQueryWithReauth } from "./baseQueryWithReauth";
+import { habitsApi } from "./habitsApi";
+
+import type { Dispatch } from "@reduxjs/toolkit";
+
+const refreshHabitsAfterConfirmation = async (
+  _arg: unknown,
+  { dispatch, queryFulfilled }: { dispatch: Dispatch; queryFulfilled: Promise<unknown> },
+) => {
+  try {
+    await queryFulfilled;
+  } catch {
+    return;
+  }
+  dispatch(
+    habitsApi.util.invalidateTags([
+      { type: "Habit", id: "LIST" },
+      { type: "HabitCompletion", id: "LIST" },
+      { type: "HabitActivity", id: "LIST" },
+    ]),
+  );
+};
 
 export interface Dream {
   id: string;
@@ -116,6 +137,7 @@ export interface AiPlanProposal {
   expiresAt: string;
   plan: {
     stages: AiPlanDraftStage[];
+    habits?: string[];
   };
 }
 
@@ -124,6 +146,7 @@ export interface ChatMessage {
   role: "assistant" | "user";
   text: string;
   plan?: AiPlanDraftStage[];
+  habits?: string[];
   proposalId?: string;
   expiresAt?: string;
   confirmed?: boolean;
@@ -200,10 +223,7 @@ export const dreamsApi = createApi({
       query: (id) => `dreams/${id}/board`,
       providesTags: (_items, _error, id) => [{ type: "DreamBoard", id }],
     }),
-    saveDreamBoard: builder.mutation<
-      DreamBoard,
-      { dreamId: string; items: DreamBoardItem[] }
-    >({
+    saveDreamBoard: builder.mutation<DreamBoard, { dreamId: string; items: DreamBoardItem[] }>({
       query: ({ dreamId, items }) => ({
         url: `dreams/${dreamId}/board`,
         method: "PUT",
@@ -234,6 +254,7 @@ export const dreamsApi = createApi({
       ChatMessage[],
       { dreamId: string; proposalId: string; messageId: string }
     >({
+      onQueryStarted: refreshHabitsAfterConfirmation,
       query: ({ dreamId, proposalId, messageId }) => ({
         url: `dreams/${dreamId}/chat/proposals/${proposalId}/confirm`,
         method: "POST",
@@ -296,6 +317,7 @@ export const dreamsApi = createApi({
       }),
     }),
     confirmAiPlan: builder.mutation<DreamDetails, { dreamId: string; proposalId: string }>({
+      onQueryStarted: refreshHabitsAfterConfirmation,
       query: ({ dreamId, proposalId }) => ({
         url: `dreams/${dreamId}/plan/proposals/${proposalId}/confirm`,
         method: "POST",
