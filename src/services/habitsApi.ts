@@ -6,6 +6,7 @@ export interface Habit {
   id: string;
   user_id: string;
   dream_id: string | null;
+  is_ai_generated: boolean;
   title: string;
   description: string | null;
   frequency: "daily";
@@ -61,10 +62,7 @@ export const habitsApi = createApi({
             ]
           : [{ type: "Habit" as const, id: "LIST" }],
     }),
-    getHabitCompletions: builder.query<
-      HabitCompletionsResponse,
-      { from: string; to: string }
-    >({
+    getHabitCompletions: builder.query<HabitCompletionsResponse, { from: string; to: string }>({
       query: ({ from, to }) => ({
         url: "habits/completions",
         params: { from, to },

@@ -78,10 +78,6 @@ export const PlanChat: React.FC<PlanChatProps> = ({
     ...(history ?? []),
     ...(pendingMessage ? [{ id: "pending", role: "user" as const, text: pendingMessage }] : []),
   ];
-  const activeDraft = history?.find(
-    (message) =>
-      message.proposalId && message.expiresAt && Date.parse(message.expiresAt) > Date.now(),
-  );
 
   useEffect(() => {
     if (!visible || history === undefined || migrationState !== "waiting") return;
@@ -191,7 +187,9 @@ export const PlanChat: React.FC<PlanChatProps> = ({
             {message.plan && (
               <S.PlanPreview>
                 <S.PlanPreviewHeader>
-                  <strong>Предварительный план</strong>
+                  <strong>
+                    {message.plan.length ? "Предварительный план" : "Ежедневные привычки"}
+                  </strong>
                 </S.PlanPreviewHeader>
                 {message.plan.map((stage, stageIndex) => (
                   <S.PlanStage key={`${message.id}-${stageIndex}`}>
@@ -212,13 +210,33 @@ export const PlanChat: React.FC<PlanChatProps> = ({
                     })}
                   </S.PlanStage>
                 ))}
+                {message.habits?.length ? (
+                  <S.PlanStage>
+                    {message.plan.length > 0 && <h3>Ежедневные привычки</h3>}
+                    {message.habits.map((habit) => (
+                      <S.PlanTask key={habit}>
+                        <S.TaskContent>{habit}</S.TaskContent>
+                      </S.PlanTask>
+                    ))}
+                  </S.PlanStage>
+                ) : null}
                 <S.PlanActions>
                   {message.confirmed ? (
-                    <span>План сохранён и доступен во вкладке «План»</span>
-                  ) : message.id === activeDraft?.id ? (
+                    <span>
+                      {message.plan.length
+                        ? "План сохранён и доступен во вкладке «План»"
+                        : "Сохранено в разделе «Привычки»"}
+                    </span>
+                  ) : message.proposalId &&
+                    message.expiresAt &&
+                    Date.parse(message.expiresAt) > Date.now() ? (
                     <>
                       <span>
-                        План пока не сохранён. Одобрите его или напишите нужные исправления.
+                        {!message.plan.length
+                          ? "Привычки будут связаны с этой мечтой."
+                          : message.habits?.length
+                            ? "При одобрении плана привычки добавятся в раздел «Привычки»."
+                            : "План пока не сохранён. Одобрите его или напишите нужные исправления."}
                       </span>
                       <S.ConfirmButton
                         type="button"
@@ -227,7 +245,11 @@ export const PlanChat: React.FC<PlanChatProps> = ({
                           message.proposalId && void approvePlan(message.proposalId, message.id)
                         }
                       >
-                        {isConfirming ? "Сохраняем..." : "Одобрить план"}
+                        {isConfirming
+                          ? "Сохраняем..."
+                          : message.plan.length
+                            ? "Одобрить план"
+                            : "Добавить привычки"}
                       </S.ConfirmButton>
                     </>
                   ) : (

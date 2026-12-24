@@ -6,6 +6,7 @@ import { ExistingPlanStage, PlanDraft, PlanGenerationProvider } from "./types";
 import { AppError } from "../../middleware/errorHandler";
 import { DreamModel, IPlanStage, IPlanTask, PlanStageModel, PlanTaskModel } from "../../models";
 import pool from "../../models/database";
+import { HabitModel } from "../../models/Habit";
 
 type ProviderFactory = () => PlanGenerationProvider;
 const PLAN_PROPOSAL_TTL_MINUTES = 30;
@@ -33,6 +34,7 @@ interface PlanRevisionProposalRow {
 
 const serializePlanDraft = (draft: PlanDraft) =>
   JSON.stringify({
+    habits: draft.habits,
     stages: draft.stages.map((stage) => ({
       title: stage.title,
       tasks: stage.tasks.map((task) => ({
@@ -86,6 +88,28 @@ export class PlanAiService {
     return { ...proposal, plan: draft };
   }
 
+  async suggestHabits(dreamId: string, userId: string, instruction: string) {
+    const dream = await DreamModel.findByIdWithPlanForUser(dreamId, userId);
+    if (!dream) throw new AppError("Мечта не найдена", 404, "DREAM_NOT_FOUND");
+    await this.assertAiAccess(userId, dreamId);
+    const existing = await HabitModel.findByDreamId(dreamId);
+    const titles = existing.map((habit) => habit.title);
+    const habits = await this.providerFactory().generateHabits(dream, instruction, titles);
+    const draft = parsePlanDraft({ stages: [], habits }, true);
+    const known = new Set(titles.map((title) => title.trim().toLowerCase()));
+    draft.habits = draft.habits?.filter((title) => !known.has(title.toLowerCase()));
+    if (!draft.habits?.length) {
+      throw new AppError("Такие привычки уже есть. Попросите другие варианты.", 409, "HABITS_EXIST");
+    }
+    const proposal = await this.createRevisionProposal(
+      dreamId,
+      userId,
+      dream.stages as ExistingPlanStage[],
+      draft,
+    );
+    return { ...proposal, plan: draft };
+  }
+
   async revise(dreamId: string, userId: string, instruction: string, proposalId?: string) {
     const dream = await DreamModel.findByIdWithPlanForUser(dreamId, userId);
     if (!dream) {
@@ -106,6 +130,11 @@ export class PlanAiService {
     const draft = parsePlanDraft(
       await provider.revisePlan(dream, currentStages, instruction, proposalContext?.draft),
     );
+    if (currentStages.length > 0) {
+      delete draft.habits;
+    } else if (!draft.habits && proposalContext?.draft.habits) {
+      draft.habits = proposalContext.draft.habits;
+    }
     const proposal = proposalContext
       ? await this.updateRevisionProposal(
           dreamId,
@@ -151,7 +180,7 @@ export class PlanAiService {
       }
 
       await this.claimAiAccess(client, userId, dreamId);
-      const draft = parsePlanDraft(proposal.draft);
+      const draft = parsePlanDraft(proposal.draft, true);
       if (expectedDraft && serializePlanDraft(draft) !== serializePlanDraft(expectedDraft)) {
         throw new AppError(
           "Предложение уже изменено; обновите чат",
@@ -169,7 +198,12 @@ export class PlanAiService {
       if (consumedResult.rowCount !== 1) {
         throw new AppError("Срок предложения плана истёк", 410, "PLAN_PROPOSAL_EXPIRED");
       }
-      await this.applyRevisedPlan(client, dreamId, draft);
+      if (draft.stages.length > 0) {
+        await this.applyRevisedPlan(client, dreamId, draft);
+      }
+      if ((draft.stages.length === 0 || currentStages.length === 0) && draft.habits?.length) {
+        await HabitModel.insertPlanHabits(client, userId, dreamId, draft.habits);
+      }
       if (onConfirmed) await onConfirmed(client);
     });
 

@@ -14,6 +14,7 @@ export interface PlanDraftStage {
 
 export interface PlanDraft {
   stages: PlanDraftStage[];
+  habits?: string[];
 }
 
 export type PlanDreamContext = Pick<IDream, "id" | "title" | "description" | "target_date">;
@@ -31,6 +32,7 @@ export interface ExistingPlanStage {
 }
 
 export interface PlanGenerationProvider {
+  generateHabits(dream: PlanDreamContext, instruction: string, existing: string[]): Promise<string[]>;
   generatePlan(dream: PlanDreamContext, instruction?: string): Promise<PlanDraft>;
   revisePlan(
     dream: PlanDreamContext,

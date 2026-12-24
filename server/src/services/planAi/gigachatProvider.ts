@@ -6,7 +6,7 @@ import { getCACertificates, rootCertificates } from "tls";
 import { Agent, fetch as undiciFetch } from "undici";
 
 import { GigaChatConfig } from "./config";
-import { parsePlanDraft, planDraftSchema } from "./planDraft";
+import { habitsOnlySchema, parsePlanDraft, planDraftSchema, planWithHabitsSchema } from "./planDraft";
 import { PLAN_GENERATION_SYSTEM_PROMPT, PLAN_REVISION_SYSTEM_PROMPT } from "./prompts";
 import { ExistingPlanStage, PlanDreamContext, PlanDraft, PlanGenerationProvider } from "./types";
 import { AppError } from "../../middleware/errorHandler";
@@ -107,7 +107,16 @@ export class GigaChatPlanProvider implements PlanGenerationProvider {
       JSON.stringify(context),
     ].join("\n");
 
-    return this.complete(PLAN_GENERATION_SYSTEM_PROMPT, userMessage);
+    return this.complete(PLAN_GENERATION_SYSTEM_PROMPT, userMessage, planWithHabitsSchema);
+  }
+
+  async generateHabits(dream: PlanDreamContext, instruction: string, existing: string[]) {
+    const draft = await this.complete(
+      "Предложи от 1 до 3 новых ежедневных привычек для мечты. Каждая привычка — короткое, конкретное действие, которое можно отметить выполненным за день. Учитывай пожелания пользователя. Исключи повторы уже существующих привычек. Верни только JSON с массивом строк habits. Не создавай этапы или задачи.",
+      JSON.stringify({ dream: dreamSummary(dream), instruction, existing }),
+      habitsOnlySchema,
+    );
+    return draft.habits!;
   }
 
   async revisePlan(
@@ -154,6 +163,7 @@ export class GigaChatPlanProvider implements PlanGenerationProvider {
       today: new Date().toISOString().slice(0, 10),
       dream: dreamSummary(dream),
       completed_tasks_to_preserve: completedStages,
+      draft_habits: currentDraft?.habits,
       current_unfinished_plan: unfinishedStages,
       user_instruction: instruction,
     };
@@ -163,7 +173,11 @@ export class GigaChatPlanProvider implements PlanGenerationProvider {
       JSON.stringify(context),
     ].join("\n");
 
-    return this.complete(PLAN_REVISION_SYSTEM_PROMPT, userMessage);
+    return this.complete(
+      PLAN_REVISION_SYSTEM_PROMPT,
+      userMessage,
+      currentDraft?.habits ? planWithHabitsSchema : planDraftSchema,
+    );
   }
 
   async chat(
@@ -209,7 +223,11 @@ export class GigaChatPlanProvider implements PlanGenerationProvider {
     return { role: "assistant", content: message.content.trim() };
   }
 
-  private async complete(systemPrompt: string, userMessage: string): Promise<PlanDraft> {
+  private async complete(
+    systemPrompt: string,
+    userMessage: string,
+    schema: typeof planDraftSchema | typeof planWithHabitsSchema | typeof habitsOnlySchema,
+  ): Promise<PlanDraft> {
     const body = {
       model: this.config.model,
       messages: [
@@ -221,7 +239,7 @@ export class GigaChatPlanProvider implements PlanGenerationProvider {
       ],
       response_format: {
         type: "json_schema",
-        schema: planDraftSchema,
+        schema,
         strict: true,
       },
     };
@@ -242,6 +260,12 @@ export class GigaChatPlanProvider implements PlanGenerationProvider {
       throw new AppError("GigaChat вернул некорректный JSON", 502, "AI_INVALID_RESPONSE");
     }
 
+    if (schema === habitsOnlySchema) {
+      if (!isRecord(parsed) || !Array.isArray(parsed.habits)) {
+        throw new AppError("ИИ не вернул привычки", 502, "AI_INVALID_RESPONSE");
+      }
+      return parsePlanDraft({ stages: [], habits: parsed.habits }, true);
+    }
     return parsePlanDraft(parsed);
   }
 

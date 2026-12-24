@@ -4,6 +4,7 @@ import { AppError } from "../../middleware/errorHandler";
 const MAX_STAGES = 20;
 const MAX_TASKS_PER_STAGE = 20;
 const MAX_TOTAL_TASKS = 100;
+const MAX_HABITS = 3;
 
 export const planDraftSchema = {
   type: "object",
@@ -42,6 +43,27 @@ export const planDraftSchema = {
     },
   },
   required: ["stages"],
+  additionalProperties: false,
+} as const;
+
+export const planWithHabitsSchema = {
+  ...planDraftSchema,
+  properties: {
+    ...planDraftSchema.properties,
+    habits: {
+      type: "array",
+      minItems: 1,
+      maxItems: MAX_HABITS,
+      items: { type: "string", minLength: 1, maxLength: 255 },
+    },
+  },
+  required: ["stages", "habits"],
+} as const;
+
+export const habitsOnlySchema = {
+  type: "object",
+  properties: { habits: planWithHabitsSchema.properties.habits },
+  required: ["habits"],
   additionalProperties: false,
 } as const;
 
@@ -118,12 +140,12 @@ const parseStage = (value: unknown): PlanDraftStage => {
   return { title, tasks: value.tasks.map(parseTask) };
 };
 
-export const parsePlanDraft = (value: unknown): PlanDraft => {
+export const parsePlanDraft = (value: unknown, allowHabitsOnly = false): PlanDraft => {
   if (
     !isRecord(value) ||
-    !hasOnlyKeys(value, ["stages"]) ||
+    !hasOnlyKeys(value, ["stages", "habits"]) ||
     !Array.isArray(value.stages) ||
-    value.stages.length === 0 ||
+    (value.stages.length === 0 && (!allowHabitsOnly || value.habits === undefined)) ||
     value.stages.length > MAX_STAGES
   ) {
     throw new AppError("Модель вернула пустой или неверный план", 502, "AI_INVALID_RESPONSE");
@@ -135,5 +157,17 @@ export const parsePlanDraft = (value: unknown): PlanDraft => {
     throw new AppError("Модель вернула слишком большой план", 502, "AI_INVALID_RESPONSE");
   }
 
-  return { stages };
+  if (value.habits === undefined) return { stages };
+  if (!Array.isArray(value.habits) || !value.habits.length || value.habits.length > MAX_HABITS) {
+    throw new AppError("Ожидалось от 1 до 3 привычек", 502, "AI_INVALID_RESPONSE");
+  }
+  const habits = new Map<string, string>();
+  for (const item of value.habits) {
+    const title = typeof item === "string" ? item.trim().replace(/\s+/g, " ") : "";
+    if (!title || title.length > 255) {
+      throw new AppError("Некорректное название привычки", 502, "AI_INVALID_RESPONSE");
+    }
+    habits.set(title.toLowerCase(), title);
+  }
+  return { stages, habits: [...habits.values()] };
 };
