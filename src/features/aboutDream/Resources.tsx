@@ -3,6 +3,7 @@ import React, { useEffect, useState } from "react";
 import { PlanSectionTitle } from "./planDream.styles";
 import * as S from "./Resources.styles";
 import { API_BASE_URL } from "../../services/apiBaseUrl";
+import { logAboutDreamError, logAboutDreamWarning } from "./aboutDreamLogger";
 
 interface ResourceProduct {
   id: string;
@@ -128,7 +129,19 @@ export const Resources: React.FC<ResourcesProps> = ({ dreamTitle, visible }) => 
       };
 
       const recordError = (source: string, error: unknown) => {
-        console.warn(source, error);
+        logAboutDreamWarning("Resources", `Источник ресурсов недоступен: ${source}`, {
+          source,
+          dreamTitle: normalizedTitle,
+          productQuery,
+          abortReason: controller.signal.aborted ? "Отменён при смене вкладки или мечты" : null,
+        });
+        if (!controller.signal.aborted) {
+          logAboutDreamError("Resources", `Ошибка запроса источника: ${source}`, {
+            source,
+            dreamTitle: normalizedTitle,
+            productQuery,
+          }, error);
+        }
       };
 
       const allTokens = getKeywords(normalizedTitle).map((word) => word.toLowerCase());
@@ -198,16 +211,26 @@ export const Resources: React.FC<ResourcesProps> = ({ dreamTitle, visible }) => 
       };
 
       const wildberriesRequest = async () => {
+        const url = new URL("wb-search", API_BASE_URL);
+        url.searchParams.set("q", productQuery);
+        console.info("[AboutDream:Resources] Запрос товаров Wildberries отправлен", {
+          url: url.toString(),
+          dreamTitle: normalizedTitle,
+          productQuery,
+          timeoutMs: 25000,
+        });
         try {
-          const url = new URL("wb-search", API_BASE_URL);
-          url.searchParams.set("q", productQuery);
-
           const data = await fetchJson<{ products: ResourceProduct[] }>(
             url.toString(),
             requestInit,
             25000,
           );
-          appendProducts(data.products || []);
+          const productsFromWb = data.products || [];
+          console.info("[AboutDream:Resources] Ответ Wildberries получен", {
+            url: url.toString(),
+            productCount: productsFromWb.length,
+          });
+          appendProducts(productsFromWb);
         } catch (error) {
           if (!controller.signal.aborted) {
             setWbUnavailable(true);

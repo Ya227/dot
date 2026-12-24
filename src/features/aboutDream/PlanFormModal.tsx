@@ -8,6 +8,7 @@ import {
   PlanRowVersion,
   useSaveManualPlanMutation,
 } from "../../services/dreamsApi";
+import { logAboutDreamError } from "./aboutDreamLogger";
 
 interface PlanFormModalProps {
   title: string;
@@ -55,6 +56,12 @@ export const PlanFormModal: React.FC<PlanFormModalProps> = ({
       await savePlan({ dreamId, stages: validStages, baseline: originalVersions }).unwrap();
       onClose();
     } catch (error) {
+      logAboutDreamError(
+        "PlanForm",
+        "Не удалось сохранить план",
+        { dreamId, stageCount: validStages.length, taskCount: validStages.reduce((count, stage) => count + stage.tasks.length, 0) },
+        error,
+      );
       setError(getApiErrorMessage(error, "Не удалось сохранить план. Попробуйте ещё раз."));
     } finally {
       submitting.current = false;

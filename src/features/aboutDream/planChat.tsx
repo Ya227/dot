@@ -13,6 +13,7 @@ import {
   useImportChatHistoryMutation,
   useSendChatMessageMutation,
 } from "../../services/dreamsApi";
+import { logAboutDreamError } from "./aboutDreamLogger";
 
 interface PlanChatProps {
   dreamId: string;
@@ -116,16 +117,22 @@ export const PlanChat: React.FC<PlanChatProps> = ({
 
   useEffect(() => {
     if (isError) {
-      console.error("[PlanChat] Не удалось загрузить историю чата", { dreamId, error });
+      logAboutDreamError(
+        "Chat",
+        "Не удалось загрузить историю чата",
+        { dreamId, dreamTitle },
+        error,
+      );
     }
-  }, [dreamId, error, isError]);
+  }, [dreamId, dreamTitle, error, isError]);
 
   useEffect(() => {
     if (hasInvalidHistory) {
-      console.error("[PlanChat] Получен некорректный ответ истории чата", {
-        dreamId,
-        invalidMessageCount,
-      });
+      logAboutDreamError(
+        "Chat",
+        "Получен некорректный ответ истории чата",
+        { dreamId, invalidMessageCount },
+      );
     }
   }, [dreamId, hasInvalidHistory, invalidMessageCount]);
 
@@ -152,7 +159,12 @@ export const PlanChat: React.FC<PlanChatProps> = ({
         window.localStorage.removeItem(storageKey);
         setMigrationState("done");
       } catch (error) {
-        console.error("[PlanChat] Не удалось перенести прежнюю переписку", { dreamId, error });
+        logAboutDreamError(
+          "Chat",
+          "Не удалось перенести прежнюю переписку",
+          { dreamId, storageKey },
+          error,
+        );
         setMigrationState("error");
       }
     };
@@ -173,6 +185,12 @@ export const PlanChat: React.FC<PlanChatProps> = ({
     try {
       await sendMessage({ dreamId, instruction }).unwrap();
     } catch (error) {
+      logAboutDreamError(
+        "Chat",
+        "Не удалось отправить сообщение",
+        { dreamId, instructionLength: instruction.length },
+        error,
+      );
       setRequestError(
         getApiErrorMessage(error, "Не удалось отправить сообщение. Попробуйте ещё раз."),
       );
@@ -187,6 +205,12 @@ export const PlanChat: React.FC<PlanChatProps> = ({
     try {
       await confirmPlan({ dreamId, proposalId, messageId }).unwrap();
     } catch (error) {
+      logAboutDreamError(
+        "Chat",
+        "Не удалось подтвердить план",
+        { dreamId, proposalId, messageId },
+        error,
+      );
       setRequestError(getApiErrorMessage(error, "Не удалось сохранить план. Попробуйте ещё раз."));
     }
   };
