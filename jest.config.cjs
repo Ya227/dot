@@ -61,6 +61,8 @@ module.exports = {
         "<rootDir>/tests/unit/week-progress.test.tsx",
         "<rootDir>/tests/unit/welcome-banner.test.tsx",
         "<rootDir>/tests/unit/landing-page.test.tsx",
+        "<rootDir>/tests/unit/about-dream-page.test.tsx",
+        "<rootDir>/tests/unit/about-dream-widgets.test.tsx",
         "<rootDir>/tests/unit/login-page.test.tsx",
         "<rootDir>/tests/unit/profile-page.test.tsx",
         "<rootDir>/tests/unit/register-page.test.tsx",
