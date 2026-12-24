@@ -1,27 +1,27 @@
 import React, { useRef, useState, useCallback } from "react";
 
 import * as S from "./boardDream.styles";
+import {
+  DreamBoardItem,
+  DreamBoardShape,
+  getApiErrorMessage,
+  useGetDreamBoardQuery,
+  useSaveDreamBoardMutation,
+} from "../../services/dreamsApi";
 
-export type ShapeType = "rectangle" | "circle" | "triangle" | "star" | "pentagon" | "none";
-
-export interface BoardItem {
-  id: string;
-  type: "photo" | "sticker" | "link";
-  content: string;
-  title?: string;
-  x: number;
-  y: number;
-  width: number;
-  height: number;
-  color?: string;
-  textColor?: string;
-  shape?: ShapeType;
-}
+type ShapeType = DreamBoardShape;
+type BoardItem = DreamBoardItem;
 
 const createId = () =>
   typeof crypto !== "undefined" && "randomUUID" in crypto
     ? crypto.randomUUID()
     : `item_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+
+const MIN_ZOOM = 25;
+const MAX_ZOOM = 200;
+const ZOOM_STEP = 25;
+const BOARD_WIDTH = 1800;
+const BOARD_HEIGHT = 1100;
 
 const SHAPE_OPTIONS: ShapeType[] = ["rectangle", "circle", "triangle", "star", "pentagon", "none"];
 
@@ -43,85 +43,148 @@ const COLOR_PRESETS = [
   "#D1C4E9",
 ];
 
+const initialItems: BoardItem[] = [
+  {
+    id: "i1",
+    type: "sticker",
+    title: "— Federico Fellini",
+    content: "“A different language is a different vision of life.”",
+    x: 54,
+    y: 54,
+    width: 270,
+    height: 205,
+    color: "#FFF5D9",
+    textColor: "#34312D",
+    shape: "none",
+  },
+  {
+    id: "i2",
+    type: "photo",
+    content: "",
+    x: 370,
+    y: 65,
+    width: 300,
+    height: 230,
+    shape: "rectangle",
+    color: "#EFEFEF",
+  },
+  {
+    id: "i3",
+    type: "sticker",
+    content: "Open sketchbook on a warm desk",
+    x: 105,
+    y: 340,
+    width: 250,
+    height: 155,
+    color: "transparent",
+    textColor: "#34312D",
+    shape: "none",
+  },
+  {
+    id: "i4",
+    type: "sticker",
+    title: "My why",
+    content: "Connect freely, travel slowly, and feel at home anywhere.",
+    x: 700,
+    y: 360,
+    width: 285,
+    height: 190,
+    color: "#EDE8FA",
+    textColor: "#34312D",
+    shape: "none",
+  },
+];
+
+const compressPhoto = (file: File): Promise<string> =>
+  new Promise((resolve, reject) => {
+    const image = new Image();
+    const objectUrl = URL.createObjectURL(file);
+    image.onload = () => {
+      URL.revokeObjectURL(objectUrl);
+      const canvas = document.createElement("canvas");
+      const context = canvas.getContext("2d");
+      if (!context) {
+        reject(new Error("Не удалось подготовить фото к сохранению"));
+        return;
+      }
+
+      const maxDimension = 1400;
+      const initialScale = Math.min(1, maxDimension / Math.max(image.width, image.height));
+      let scale = initialScale;
+      try {
+        for (let attempt = 0; attempt < 5; attempt += 1) {
+          canvas.width = Math.max(1, Math.round(image.width * scale));
+          canvas.height = Math.max(1, Math.round(image.height * scale));
+          context.drawImage(image, 0, 0, canvas.width, canvas.height);
+          for (const quality of [0.78, 0.65, 0.52]) {
+            const compressed = canvas.toDataURL("image/jpeg", quality);
+            if (compressed.length <= 1_300_000) {
+              resolve(compressed);
+              return;
+            }
+          }
+          scale *= 0.75;
+        }
+      } catch {
+        reject(new Error("Не удалось сжать фото"));
+        return;
+      }
+      reject(new Error("Фото слишком большое даже после сжатия"));
+    };
+    image.onerror = () => {
+      URL.revokeObjectURL(objectUrl);
+      reject(new Error("Не удалось прочитать файл изображения"));
+    };
+    image.src = objectUrl;
+  });
+
 interface DashboardDreamProps {
   dreamId: string;
 }
 
 export const DashboardDream: React.FC<DashboardDreamProps> = ({ dreamId }) => {
+  const {
+    currentData: savedBoard,
+    isSuccess: isBoardLoaded,
+    isFetching: isBoardLoading,
+    isError: isBoardLoadError,
+    refetch: reloadBoard,
+  } = useGetDreamBoardQuery(dreamId);
+  const [saveDreamBoard, { isLoading: isSaving }] = useSaveDreamBoardMutation();
+  const savedItemsRef = useRef<BoardItem[]>([]);
+  const [boardStatus, setBoardStatus] = useState("");
+  const boardReady = isBoardLoaded && savedBoard !== undefined;
+
   const [activeSettingsId, setActiveSettingsId] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<"color" | "bgColor" | "shape">("color");
-  const initialItems: BoardItem[] = [
-    {
-      id: "i1",
-      type: "sticker",
-      title: "— Federico Fellini",
-      content: "“A different language is a different vision of life.”",
-      x: 54,
-      y: 54,
-      width: 270,
-      height: 205,
-      color: "#FFF5D9",
-      textColor: "#34312D",
-      shape: "none",
-    },
-    {
-      id: "i2",
-      type: "photo",
-      content: "",
-      x: 370,
-      y: 65,
-      width: 300,
-      height: 230,
-      shape: "rectangle",
-      color: "#EFEFEF",
-    },
-    {
-      id: "i3",
-      type: "sticker",
-      content: "Open sketchbook on a warm desk",
-      x: 105,
-      y: 340,
-      width: 250,
-      height: 155,
-      color: "transparent",
-      textColor: "#34312D",
-      shape: "none",
-    },
-    {
-      id: "i4",
-      type: "sticker",
-      title: "My why",
-      content: "Connect freely, travel slowly, and feel at home anywhere.",
-      x: 700,
-      y: 360,
-      width: 285,
-      height: 190,
-      color: "#EDE8FA",
-      textColor: "#34312D",
-      shape: "none",
-    },
-  ];
-  const [items, setItems] = useState<BoardItem[]>(() => {
-    if (typeof window === "undefined") return initialItems;
-    try {
-      const saved = window.localStorage.getItem(`dot.dreamBoard.${dreamId}`);
-      return saved ? (JSON.parse(saved) as BoardItem[]) : initialItems;
-    } catch {
-      return initialItems;
-    }
-  });
+  const [zoom, setZoom] = useState(100);
+  const [items, setItems] = useState<BoardItem[]>(initialItems);
+  const isDirty = JSON.stringify(items) !== JSON.stringify(savedItemsRef.current);
 
   React.useEffect(() => {
-    if (typeof window !== "undefined") {
-      window.localStorage.setItem(`dot.dreamBoard.${dreamId}`, JSON.stringify(items));
-    }
-  }, [dreamId, items]);
+    if (!boardReady || !savedBoard) return;
+    savedItemsRef.current = savedBoard.items.map((item) => ({ ...item }));
+    setItems(savedBoard.isSaved ? savedBoard.items : initialItems);
+    setBoardStatus("");
+  }, [boardReady, savedBoard]);
 
   const boardRef = useRef<HTMLDivElement>(null);
   const [draggingId, setDraggingId] = useState<string | null>(null);
   const [dragOffset, setDragOffset] = useState({ x: 0, y: 0 });
   const [resizingId, setResizingId] = useState<string | null>(null);
   const [resizeStart, setResizeStart] = useState({ x: 0, y: 0, w: 0, h: 0 });
+
+  const saveBoard = async () => {
+    const snapshot = items.map((item) => ({ ...item }));
+    setBoardStatus("");
+    try {
+      await saveDreamBoard({ dreamId, items: snapshot }).unwrap();
+      savedItemsRef.current = snapshot;
+      setBoardStatus("Доска сохранена");
+    } catch (error) {
+      setBoardStatus(getApiErrorMessage(error, "Не удалось сохранить доску"));
+    }
+  };
 
   const addItem = (type: BoardItem["type"]) => {
     const defaults: Record<BoardItem["type"], { content: string; title?: string; color?: string }> =
@@ -137,12 +200,13 @@ export const DashboardDream: React.FC<DashboardDreamProps> = ({ dreamId }) => {
 
     const item = defaults[type];
     const board = boardRef.current;
+    const boardWidth = (board?.getBoundingClientRect().width || 1200) / (zoom / 100);
     const offset = items.length * 18;
     const newItem: BoardItem = {
       id: createId(),
       type,
       ...item,
-      x: Math.max(16, Math.min(80 + offset, (board?.clientWidth || 1200) - 260)),
+      x: Math.max(16, Math.min(80 + offset, boardWidth - 260)),
       y: 80 + offset,
       width: type === "photo" ? 280 : 250,
       height: type === "sticker" ? 190 : 165,
@@ -154,26 +218,27 @@ export const DashboardDream: React.FC<DashboardDreamProps> = ({ dreamId }) => {
     setActiveSettingsId(null);
   };
 
-  const handlePhotoUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handlePhotoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
 
     if (!file.type.startsWith("image/")) {
+      setBoardStatus("Выберите файл изображения");
       e.target.value = "";
       return;
     }
 
-    const reader = new FileReader();
-    reader.onload = () => {
-      if (typeof reader.result !== "string") return;
+    try {
+      const compressed = await compressPhoto(file);
       const board = boardRef.current;
+      const boardWidth = (board?.getBoundingClientRect().width || 1200) / (zoom / 100);
       setItems((prev) => [
         ...prev,
         {
           id: createId(),
           type: "photo",
-          content: reader.result as string,
-          x: Math.max(16, Math.min(120, (board?.clientWidth || 1200) - 280)),
+          content: compressed,
+          x: Math.max(16, Math.min(120, boardWidth - 280)),
           y: 120,
           width: 280,
           height: 220,
@@ -181,9 +246,12 @@ export const DashboardDream: React.FC<DashboardDreamProps> = ({ dreamId }) => {
           shape: "rectangle",
         },
       ]);
-    };
-    reader.readAsDataURL(file);
-    e.target.value = "";
+      setBoardStatus("");
+    } catch (error) {
+      setBoardStatus(error instanceof Error ? error.message : "Не удалось добавить фото");
+    } finally {
+      e.target.value = "";
+    }
   };
 
   const handlePointerDown = (id: string, e: React.PointerEvent<HTMLElement>) => {
@@ -199,8 +267,8 @@ export const DashboardDream: React.FC<DashboardDreamProps> = ({ dreamId }) => {
     e.currentTarget.setPointerCapture(e.pointerId);
     setDraggingId(id);
     setDragOffset({
-      x: e.clientX - boardRect.left - item.x,
-      y: e.clientY - boardRect.top - item.y,
+      x: (e.clientX - boardRect.left) / (zoom / 100) - item.x,
+      y: (e.clientY - boardRect.top) / (zoom / 100) - item.y,
     });
   };
 
@@ -223,8 +291,8 @@ export const DashboardDream: React.FC<DashboardDreamProps> = ({ dreamId }) => {
   const handlePointerMove = useCallback(
     (e: React.PointerEvent) => {
       if (resizingId && boardRef.current) {
-        const dx = e.clientX - resizeStart.x;
-        const dy = e.clientY - resizeStart.y;
+        const dx = (e.clientX - resizeStart.x) / (zoom / 100);
+        const dy = (e.clientY - resizeStart.y) / (zoom / 100);
         const newW = Math.max(80, resizeStart.w + dx);
         const newH = Math.max(40, resizeStart.h + dy);
         setItems((prev) =>
@@ -238,14 +306,20 @@ export const DashboardDream: React.FC<DashboardDreamProps> = ({ dreamId }) => {
       const currentItem = items.find((item) => item.id === draggingId);
       if (!currentItem) return;
 
-      const maxX = Math.max(0, boardRect.width - currentItem.width);
-      const maxY = Math.max(0, boardRect.height - currentItem.height);
-      const x = Math.max(0, Math.min(e.clientX - boardRect.left - dragOffset.x, maxX));
-      const y = Math.max(0, Math.min(e.clientY - boardRect.top - dragOffset.y, maxY));
+      const maxX = Math.max(0, boardRect.width / (zoom / 100) - currentItem.width);
+      const maxY = Math.max(0, boardRect.height / (zoom / 100) - currentItem.height);
+      const x = Math.max(
+        0,
+        Math.min((e.clientX - boardRect.left) / (zoom / 100) - dragOffset.x, maxX),
+      );
+      const y = Math.max(
+        0,
+        Math.min((e.clientY - boardRect.top) / (zoom / 100) - dragOffset.y, maxY),
+      );
 
       setItems((prev) => prev.map((item) => (item.id === draggingId ? { ...item, x, y } : item)));
     },
-    [draggingId, dragOffset, resizingId, resizeStart, items],
+    [draggingId, dragOffset, resizingId, resizeStart, items, zoom],
   );
 
   const handlePointerEnd = () => {
@@ -289,15 +363,45 @@ export const DashboardDream: React.FC<DashboardDreamProps> = ({ dreamId }) => {
       </S.PageHeader>
 
       <S.MainContent>
-        <S.BoardFrame tabIndex={0} role="region" aria-label="Полотно доски мечты">
+        <S.BoardFrame
+          tabIndex={0}
+          role="region"
+          aria-label="Полотно доски мечты"
+          style={{ pointerEvents: boardReady ? "auto" : "none" }}
+        >
           <S.BoardTopline>
             <div>
               <S.BoardHint>Создавайте и меняйте карточки по своему желанию</S.BoardHint>
             </div>
+            <S.ZoomControls aria-label="Масштаб доски">
+              <S.ZoomButton
+                type="button"
+                onClick={() => setZoom((current) => Math.max(MIN_ZOOM, current - ZOOM_STEP))}
+                disabled={zoom === MIN_ZOOM}
+                aria-label="Уменьшить масштаб"
+              >
+                −
+              </S.ZoomButton>
+              <S.ZoomValue aria-live="polite">{zoom}%</S.ZoomValue>
+              <S.ZoomButton
+                type="button"
+                onClick={() => setZoom((current) => Math.min(MAX_ZOOM, current + ZOOM_STEP))}
+                disabled={zoom === MAX_ZOOM}
+                aria-label="Увеличить масштаб"
+              >
+                +
+              </S.ZoomButton>
+            </S.ZoomControls>
           </S.BoardTopline>
 
           <S.BoardArea
             ref={boardRef}
+            style={{
+              zoom: zoom / 100,
+              width: BOARD_WIDTH,
+              height: BOARD_HEIGHT,
+              flex: "none",
+            }}
             onPointerMove={handlePointerMove}
             onPointerUp={handlePointerEnd}
             onPointerCancel={handlePointerEnd}
@@ -554,18 +658,49 @@ export const DashboardDream: React.FC<DashboardDreamProps> = ({ dreamId }) => {
         <S.SidePanel>
           <S.SidePanelTitle>Добавить</S.SidePanelTitle>
 
-          <S.SideBtn type="button" onClick={() => addItem("sticker")}>
+          <S.SideBtn type="button" onClick={() => addItem("sticker")} disabled={!boardReady}>
             <span style={{ fontSize: 16 }}>Aa</span> Заметка
           </S.SideBtn>
 
-          <S.SideUploadLabel>
+          <S.SideUploadLabel $disabled={!boardReady}>
             <span style={{ fontSize: 16 }}>🖼</span> Фото
-            <input type="file" accept="image/*" onChange={handlePhotoUpload} />
+            <input
+              type="file"
+              accept="image/*"
+              onChange={handlePhotoUpload}
+              disabled={!boardReady}
+            />
           </S.SideUploadLabel>
 
-          <S.SideBtn type="button" onClick={() => addItem("link")}>
+          <S.SideBtn type="button" onClick={() => addItem("link")} disabled={!boardReady}>
             <span style={{ fontSize: 16 }}>🔗</span> Ссылка
           </S.SideBtn>
+          <S.SideSaveButton
+            type="button"
+            onClick={saveBoard}
+            disabled={!boardReady || isBoardLoading || isSaving}
+          >
+            {isSaving ? "Сохраняем..." : "Сохранить"}
+          </S.SideSaveButton>
+          {isBoardLoadError && !boardReady && (
+            <S.BoardStatus role="alert">
+              Не удалось загрузить доску.{" "}
+              <button type="button" onClick={() => reloadBoard()}>
+                Повторить
+              </button>
+            </S.BoardStatus>
+          )}
+          {isBoardLoading && !boardReady && <S.BoardStatus>Загружаем доску...</S.BoardStatus>}
+          {boardStatus && (
+            <S.BoardStatus
+              role={boardStatus === "Доска сохранена" ? "status" : "alert"}
+              $success={boardStatus === "Доска сохранена"}
+            >
+              {boardStatus === "Доска сохранена" && isDirty
+                ? "Есть несохраненные изменения"
+                : boardStatus}
+            </S.BoardStatus>
+          )}
         </S.SidePanel>
       </S.MainContent>
     </S.DashboardContainer>

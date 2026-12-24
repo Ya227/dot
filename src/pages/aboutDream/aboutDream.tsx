@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from "react";
 
-import { useNavigate, useParams } from "react-router-dom";
+import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 
 import * as S from "./aboutDream.styles";
 import { DashboardDream } from "../../features/aboutDream/boardDream";
@@ -14,16 +14,37 @@ import { useGetDreamQuery, useGetDreamsQuery } from "../../services/dreamsApi";
 
 type TabType = "План" | "Доска" | "Ресурсы" | "Чат";
 
+const TAB_TO_PARAM: Record<TabType, string> = {
+  План: "plan",
+  Доска: "board",
+  Ресурсы: "resources",
+  Чат: "chat",
+};
+
+const PARAM_TO_TAB: Record<string, TabType> = {
+  plan: "План",
+  board: "Доска",
+  resources: "Ресурсы",
+  chat: "Чат",
+};
+
 export const AboutDream: React.FC = () => {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
+
   const { data: user, refetch: refetchUser } = useGetMeQuery();
   const { data: dreams = [] } = useGetDreamsQuery(undefined, { skip: Boolean(id) });
   const [resolvedId, setResolvedId] = useState(id);
   const dreamId = id || resolvedId;
   const { data: dream, isLoading, error } = useGetDreamQuery(dreamId || "", { skip: !dreamId });
-  const [activeTab, setActiveTab] = useState<TabType>("Чат");
-  const [resourcesOpenedForDreamId, setResourcesOpenedForDreamId] = useState<string | null>(null);
+  
+  const tabParam = searchParams.get("tab") || "";
+  const activeTab: TabType = PARAM_TO_TAB[tabParam] || "Чат";
+
+  const [resourcesOpenedForDreamId, setResourcesOpenedForDreamId] = useState<string | null>(
+    activeTab === "Ресурсы" && dreamId ? dreamId : null
+  );
   const [progressPercentage, setProgressPercentage] = useState<number>(0);
   const [createPlanOpen, setCreatePlanOpen] = useState(false);
   const [editPlanOpen, setEditPlanOpen] = useState(false);
@@ -33,19 +54,37 @@ export const AboutDream: React.FC = () => {
   }, [id]);
 
   useEffect(() => {
-    setActiveTab("Чат");
-  }, [dreamId]);
+    if (activeTab === "Ресурсы" && dreamId) {
+      setResourcesOpenedForDreamId(dreamId);
+    }
+  }, [activeTab, dreamId]);
 
   useEffect(() => {
     if (!id && dreams.length > 0) {
       setResolvedId(dreams[0].id);
-      navigate(`/aboutDream/${dreams[0].id}`, { replace: true });
+      const currentTab = searchParams.get("tab") || "chat";
+      navigate(`/aboutDream/${dreams[0].id}?tab=${currentTab}`, { replace: true });
     }
-  }, [id, dreams, navigate]);
+  }, [id, dreams, navigate, searchParams]);
 
   useEffect(() => {
     if (dream) setProgressPercentage(dream.progress);
   }, [dream]);
+
+  const handleTabChange = (tab: TabType) => {
+    setSearchParams(
+      (prev) => {
+        const next = new URLSearchParams(prev);
+        next.set("tab", TAB_TO_PARAM[tab]);
+        return next;
+      },
+      { replace: true }
+    );
+
+    if (tab === "Ресурсы" && dreamId) {
+      setResourcesOpenedForDreamId(dreamId);
+    }
+  };
 
   return (
     <S.DreamPage>
@@ -75,12 +114,7 @@ export const AboutDream: React.FC = () => {
             {(["План", "Доска", "Ресурсы", "Чат"] as const).map((tab) => (
               <S.DreamTabsBtn
                 key={tab}
-                onClick={() => {
-                  setActiveTab(tab);
-                  if (tab === "Ресурсы" && dreamId) {
-                    setResourcesOpenedForDreamId(dreamId);
-                  }
-                }}
+                onClick={() => handleTabChange(tab)}
                 isActive={activeTab === tab}
               >
                 {tab}

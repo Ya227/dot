@@ -39,9 +39,36 @@ CREATE TABLE IF NOT EXISTS dreams (
     dream_status VARCHAR(50) DEFAULT 'active',
     plan_status VARCHAR(50) DEFAULT 'draft',
     progress INT DEFAULT 0,
+    dream_board_saved BOOLEAN NOT NULL DEFAULT FALSE,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
+
+ALTER TABLE dreams ADD COLUMN IF NOT EXISTS dream_board_saved BOOLEAN NOT NULL DEFAULT FALSE;
+
+-- Карточки доски мечты. Фото хранятся сжатым data URL в content.
+CREATE TABLE IF NOT EXISTS dream_board_items (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    dream_id UUID NOT NULL REFERENCES dreams(id) ON DELETE CASCADE,
+    item_key VARCHAR(100) NOT NULL,
+    item_order INT NOT NULL,
+    item_type VARCHAR(20) NOT NULL CHECK (item_type IN ('photo', 'sticker', 'link')),
+    content TEXT NOT NULL,
+    title TEXT,
+    x DOUBLE PRECISION NOT NULL,
+    y DOUBLE PRECISION NOT NULL,
+    width DOUBLE PRECISION NOT NULL,
+    height DOUBLE PRECISION NOT NULL,
+    color VARCHAR(100),
+    text_color VARCHAR(100),
+    shape VARCHAR(20),
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE (dream_id, item_key)
+);
+
+CREATE INDEX IF NOT EXISTS idx_dream_board_items_order
+    ON dream_board_items (dream_id, item_order);
 
 -- Таблица этапов плана
 CREATE TABLE IF NOT EXISTS plan_stages (
