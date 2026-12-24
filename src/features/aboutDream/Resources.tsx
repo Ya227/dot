@@ -112,6 +112,20 @@ interface ResourcesProps {
 const getKeywords = (title: string): string[] =>
   Array.from(new Set((title.match(/[\p{L}\p{N}]+/gu) || []).filter((word) => word.length > 2)));
 
+function getProductQuery(title: string): string {
+  const subject = title
+    .replace(/^(?:я\s+)?(?:хочу|мечтаю)(?:\s+об?)?\s+/iu, "")
+    .replace(
+      /^(?:научиться\s+)?(?:играть на|кататься на|стать|купить|приобрести|освоить|заняться|научиться)\s+/iu,
+      "",
+    )
+    .replace(/[.!?]+$/, "")
+    .trim();
+  if (/^(?:лыжник(?:ом)?|лыжниц(?:а|ей)|лыжах)$/iu.test(subject)) return "лыжи";
+  if (/^горных лыжах$/iu.test(subject)) return "горные лыжи";
+  return subject || title;
+}
+
 const formatPrice = (price?: number, currency = "USD"): string => {
   if (price === undefined || !Number.isFinite(price) || price <= 0) {
     return "Цена не указана";
@@ -156,6 +170,7 @@ export const Resources: React.FC<ResourcesProps> = ({
   const [wbUnavailable, setWbUnavailable] = useState(false);
 
   const normalizedTitle = dreamTitle.trim();
+  const productQuery = getProductQuery(normalizedTitle);
   const cacheKey = JSON.stringify([
     normalizedTitle.toLocaleLowerCase(),
     Boolean(ebayAccessToken),
@@ -443,7 +458,7 @@ export const Resources: React.FC<ResourcesProps> = ({
       const wildberriesRequest = async () => {
         try {
           const url = new URL("wb-search", API_BASE_URL);
-          url.searchParams.set("q", normalizedTitle);
+          url.searchParams.set("q", productQuery);
 
           const data = await fetchJson<{ products: ResourceProduct[] }>(
             url.toString(),
@@ -479,7 +494,7 @@ export const Resources: React.FC<ResourcesProps> = ({
 
     void loadResources();
     return () => controller.abort();
-  }, [cacheKey, normalizedTitle, ebayAccessToken, bestBuyApiKey, etsyApiKey]);
+  }, [cacheKey, normalizedTitle, productQuery, ebayAccessToken, bestBuyApiKey, etsyApiKey]);
 
   return (
     <S.ResourcesContainer $visible={visible}>
@@ -489,16 +504,28 @@ export const Resources: React.FC<ResourcesProps> = ({
 
       {isLoading && <S.ResourcesMessage>Ищем подходящие товары...</S.ResourcesMessage>}
 
-      {!isLoading && normalizedTitle && !products.some((product) => product.source === "Wildberries") && (
-        <S.ResourcesMessage>
-          {wbUnavailable ? "Не удалось загрузить товары Wildberries. " : "Нет результатов от Wildberries. "}
+      {productQuery && (
+        <S.StoreLinks>
           <S.ProductLink
-            href={`https://www.wildberries.ru/catalog/0/search.aspx?search=${encodeURIComponent(normalizedTitle)}`}
+            href={`https://www.wildberries.ru/catalog/0/search.aspx?search=${encodeURIComponent(productQuery)}`}
             target="_blank"
             rel="noreferrer"
           >
-            Открыть поиск на Wildberries
+            Искать на Wildberries
           </S.ProductLink>
+          <S.ProductLink
+            href={`https://www.ozon.ru/search/?text=${encodeURIComponent(productQuery)}`}
+            target="_blank"
+            rel="noreferrer"
+          >
+            Искать на Ozon
+          </S.ProductLink>
+        </S.StoreLinks>
+      )}
+
+      {!isLoading && wbUnavailable && (
+        <S.ResourcesMessage>
+          Не удалось загрузить карточки Wildberries. Можно открыть поиск в магазине.
         </S.ResourcesMessage>
       )}
 
