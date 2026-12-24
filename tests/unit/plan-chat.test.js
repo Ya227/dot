@@ -55,4 +55,40 @@ describe("Отображение истории чата", () => {
     ).toBe("https://example.com/resource");
     expect(screen.getByText("## Мой вопрос")).toBeTruthy();
   });
+
+  it("не падает при неполных сообщениях и пишет понятную ошибку в консоль", () => {
+    api.useGetDreamChatQuery.mockReturnValue({
+      currentData: [
+        { id: "1", role: "user" },
+        { id: "2", role: "assistant", text: "Корректное сообщение" },
+        { id: "3", role: "assistant", text: "Сообщение с повреждённым планом", plan: {} },
+      ],
+      isError: false,
+      refetch: jest.fn(),
+    });
+    const errorLog = jest.spyOn(console, "error").mockImplementation(() => {});
+
+    try {
+      render(
+        createElement(PlanChat, {
+          dreamId: "dream",
+          dreamTitle: "Рисование",
+          aiLocked: false,
+          onAiAccessChange: jest.fn(),
+          visible: true,
+        }),
+      );
+
+      expect(screen.getByText("Корректное сообщение")).toBeTruthy();
+      expect(
+        screen.getByText(/История чата пришла в неполном формате/),
+      ).toBeTruthy();
+      expect(errorLog).toHaveBeenCalledWith(
+        "[PlanChat] Получен некорректный ответ истории чата",
+        { dreamId: "dream", invalidMessageCount: 2 },
+      );
+    } finally {
+      errorLog.mockRestore();
+    }
+  });
 });

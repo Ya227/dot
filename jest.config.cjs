@@ -64,6 +64,7 @@ module.exports = {
         "<rootDir>/tests/unit/login-page.test.tsx",
         "<rootDir>/tests/unit/profile-page.test.tsx",
         "<rootDir>/tests/unit/register-page.test.tsx",
+        "<rootDir>/tests/unit/resources.test.tsx",
         "<rootDir>/tests/unit/welcome-habits.test.tsx",
       ],
       moduleNameMapper: {

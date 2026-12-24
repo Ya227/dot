@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from "react";
 
+import { PlanSectionTitle } from "./planDream.styles";
 import * as S from "./Resources.styles";
 import { API_BASE_URL } from "../../services/apiBaseUrl";
 
@@ -14,26 +15,6 @@ interface ResourceProduct {
 }
 
 const resourceCache = new Map<string, ResourceProduct[]>();
-
-interface DummyJsonProduct {
-  id: number;
-  title: string;
-  price: number;
-  thumbnail?: string;
-  images?: string[];
-}
-
-interface DummyJsonSearchResponse {
-  products: DummyJsonProduct[];
-}
-
-interface TranslationResponse {
-  responseStatus: number;
-  responseDetails: string;
-  responseData: {
-    translatedText: string;
-  };
-}
 
 interface FakeStoreProduct {
   id: number;
@@ -55,58 +36,9 @@ interface MakeupApiProduct {
   product_link?: string;
 }
 
-interface EbayItemSummary {
-  itemId: string;
-  title: string;
-  price?: {
-    value: string;
-    currency: string;
-  };
-  image?: {
-    imageUrl: string;
-  };
-  itemWebUrl: string;
-}
-
-interface EbaySearchResponse {
-  itemSummaries?: EbayItemSummary[];
-}
-
-interface BestBuyProduct {
-  sku: number;
-  name: string;
-  salePrice?: number;
-  regularPrice?: number;
-  image?: string;
-  url?: string;
-}
-
-interface BestBuyResponse {
-  products?: BestBuyProduct[];
-}
-
-interface EtsyListing {
-  listing_id: number;
-  title: string;
-  price?: {
-    amount: number;
-    divisor: number;
-    currency_code: string;
-  };
-  url?: string;
-  images?: Array<{ url_570xN?: string; url_170x135?: string }>;
-}
-
-interface EtsyResponse {
-  results?: EtsyListing[];
-}
-
 interface ResourcesProps {
   dreamTitle: string;
   visible: boolean;
-  ebayAccessToken?: string;
-  bestBuyApiKey?: string;
-  etsyApiKey?: string;
 }
 
 const getKeywords = (title: string): string[] =>
@@ -121,8 +53,6 @@ function getProductQuery(title: string): string {
     )
     .replace(/[.!?]+$/, "")
     .trim();
-  if (/^(?:лыжник(?:ом)?|лыжниц(?:а|ей)|лыжах)$/iu.test(subject)) return "лыжи";
-  if (/^горных лыжах$/iu.test(subject)) return "горные лыжи";
   return subject || title;
 }
 
@@ -158,25 +88,14 @@ const fetchJson = async <T,>(url: string, init?: RequestInit, timeoutMs = 8000):
   }
 };
 
-export const Resources: React.FC<ResourcesProps> = ({
-  dreamTitle,
-  visible,
-  ebayAccessToken,
-  bestBuyApiKey,
-  etsyApiKey,
-}) => {
+export const Resources: React.FC<ResourcesProps> = ({ dreamTitle, visible }) => {
   const [products, setProducts] = useState<ResourceProduct[]>([]);
   const [isLoading, setIsLoading] = useState(false);
   const [wbUnavailable, setWbUnavailable] = useState(false);
 
   const normalizedTitle = dreamTitle.trim();
   const productQuery = getProductQuery(normalizedTitle);
-  const cacheKey = JSON.stringify([
-    normalizedTitle.toLocaleLowerCase(),
-    Boolean(ebayAccessToken),
-    Boolean(bestBuyApiKey),
-    Boolean(etsyApiKey),
-  ]);
+  const cacheKey = normalizedTitle.toLocaleLowerCase();
 
   useEffect(() => {
     setWbUnavailable(false);
@@ -212,70 +131,8 @@ export const Resources: React.FC<ResourcesProps> = ({
         console.warn(source, error);
       };
 
-      const querySet = new Set([normalizedTitle, ...getKeywords(normalizedTitle)]);
-      if (/[а-яё]/i.test(normalizedTitle)) {
-        try {
-          const url = new URL("https://api.mymemory.translated.net/get");
-          url.searchParams.set("q", normalizedTitle);
-          url.searchParams.set("langpair", "ru|en");
-          const translation = await fetchJson<TranslationResponse>(url.toString(), {
-            signal: controller.signal,
-          });
-
-          if (translation.responseStatus !== 200) {
-            throw new Error(translation.responseDetails || "Сервис не вернул перевод");
-          }
-
-          const translatedPhrase = translation.responseData.translatedText.trim();
-          if (translatedPhrase && !/[а-яё]/i.test(translatedPhrase)) {
-            querySet.add(translatedPhrase);
-            getKeywords(translatedPhrase).forEach((word) => querySet.add(word));
-          }
-        } catch (error) {
-          recordError("Переводчик MyMemory", error);
-        }
-      }
-
-      const searchQueries = Array.from(querySet);
-      const allTokens = Array.from(
-        new Set(
-          searchQueries.flatMap((query) => getKeywords(query).map((word) => word.toLowerCase())),
-        ),
-      );
+      const allTokens = getKeywords(normalizedTitle).map((word) => word.toLowerCase());
       const requestInit = { signal: controller.signal };
-
-      const dummyJsonRequest = async () => {
-        const responses = await Promise.all(
-          searchQueries.map(async (query) => {
-            try {
-              const url = new URL("https://dummyjson.com/products/search");
-              url.searchParams.set("q", query);
-              return await fetchJson<DummyJsonSearchResponse>(url.toString(), requestInit);
-            } catch (error) {
-              if (!controller.signal.aborted) {
-                recordError(`DummyJSON (${query})`, error);
-              }
-              return undefined;
-            }
-          }),
-        );
-        const uniqueProducts = new Map<number, DummyJsonProduct>();
-        responses.forEach((response) =>
-          response?.products.forEach((product) => uniqueProducts.set(product.id, product)),
-        );
-
-        appendProducts(
-          Array.from(uniqueProducts.values()).map((product) => ({
-            id: `dummyjson-${product.id}`,
-            title: product.title,
-            price: product.price,
-            currency: "USD",
-            image: product.thumbnail || product.images?.[0],
-            url: `https://dummyjson.com/products/${product.id}`,
-            source: "DummyJSON",
-          })),
-        );
-      };
 
       const fakeStoreRequest = async () => {
         try {
@@ -300,7 +157,9 @@ export const Resources: React.FC<ResourcesProps> = ({
             })),
           );
         } catch (error) {
-          recordError("Fake Store API", error);
+          if (!controller.signal.aborted) {
+            recordError("Fake Store API", error);
+          }
         }
       };
 
@@ -332,126 +191,9 @@ export const Resources: React.FC<ResourcesProps> = ({
             })),
           );
         } catch (error) {
-          recordError("Makeup API", error);
-        }
-      };
-
-      const ebayRequest = async () => {
-        if (!ebayAccessToken) return;
-        try {
-          const responses = await Promise.all(
-            searchQueries.slice(0, 5).map((query) => {
-              const url = new URL("https://api.ebay.com/buy/browse/v1/item_summary/search");
-              url.searchParams.set("q", query);
-              url.searchParams.set("limit", "5");
-              return fetchJson<EbaySearchResponse>(url.toString(), {
-                ...requestInit,
-                headers: {
-                  Authorization: `Bearer ${ebayAccessToken}`,
-                  "Content-Type": "application/json",
-                },
-              });
-            }),
-          );
-          const uniqueItems = new Map<string, EbayItemSummary>();
-          responses.forEach((response) =>
-            (response.itemSummaries || []).forEach((item) => uniqueItems.set(item.itemId, item)),
-          );
-
-          appendProducts(
-            Array.from(uniqueItems.values()).map((item) => ({
-              id: `ebay-${item.itemId}`,
-              title: item.title,
-              price: item.price ? Number(item.price.value) : undefined,
-              currency: item.price?.currency || "USD",
-              image: item.image?.imageUrl,
-              url: item.itemWebUrl,
-              source: "eBay",
-            })),
-          );
-        } catch (error) {
-          recordError("eBay Browse API", error);
-        }
-      };
-
-      const bestBuyRequest = async () => {
-        if (!bestBuyApiKey) return;
-        try {
-          const responses = await Promise.all(
-            searchQueries.slice(0, 5).map((query) => {
-              const url = new URL(
-                `https://api.bestbuy.com/v1/products(search=${encodeURIComponent(query)})`,
-              );
-              url.searchParams.set("apiKey", bestBuyApiKey);
-              url.searchParams.set("format", "json");
-              url.searchParams.set("pageSize", "5");
-              url.searchParams.set("show", "sku,name,salePrice,regularPrice,image,url");
-              return fetchJson<BestBuyResponse>(url.toString(), requestInit);
-            }),
-          );
-          const uniqueProducts = new Map<number, BestBuyProduct>();
-          responses.forEach((response) =>
-            (response.products || []).forEach((product) =>
-              uniqueProducts.set(product.sku, product),
-            ),
-          );
-
-          appendProducts(
-            Array.from(uniqueProducts.values()).map((product) => ({
-              id: `bestbuy-${product.sku}`,
-              title: product.name,
-              price: product.salePrice ?? product.regularPrice,
-              currency: "USD",
-              image: product.image,
-              url:
-                product.url ||
-                `https://www.bestbuy.com/site/searchpage.jsp?st=${encodeURIComponent(product.name)}`,
-              source: "Best Buy",
-            })),
-          );
-        } catch (error) {
-          recordError("Best Buy API", error);
-        }
-      };
-
-      const etsyRequest = async () => {
-        if (!etsyApiKey) return;
-        try {
-          const responses = await Promise.all(
-            searchQueries.slice(0, 5).map((query) => {
-              const url = new URL("https://openapi.etsy.com/v3/application/listings/active");
-              url.searchParams.set("keywords", query);
-              url.searchParams.set("limit", "5");
-              url.searchParams.set("includes", "Images");
-              return fetchJson<EtsyResponse>(url.toString(), {
-                ...requestInit,
-                headers: {
-                  "x-api-key": etsyApiKey,
-                },
-              });
-            }),
-          );
-          const uniqueListings = new Map<number, EtsyListing>();
-          responses.forEach((response) =>
-            (response.results || []).forEach((item) => uniqueListings.set(item.listing_id, item)),
-          );
-
-          appendProducts(
-            Array.from(uniqueListings.values()).map((item) => ({
-              id: `etsy-${item.listing_id}`,
-              title: item.title,
-              price:
-                item.price && item.price.divisor > 0
-                  ? item.price.amount / item.price.divisor
-                  : undefined,
-              currency: item.price?.currency_code || "USD",
-              image: item.images?.[0]?.url_570xN || item.images?.[0]?.url_170x135,
-              url: item.url || `https://www.etsy.com/listing/${item.listing_id}`,
-              source: "Etsy",
-            })),
-          );
-        } catch (error) {
-          recordError("Etsy Open API", error);
+          if (!controller.signal.aborted) {
+            recordError("Makeup API", error);
+          }
         }
       };
 
@@ -475,12 +217,8 @@ export const Resources: React.FC<ResourcesProps> = ({
       };
 
       await Promise.allSettled([
-        dummyJsonRequest(),
         fakeStoreRequest(),
         makeupApiRequest(),
-        ebayRequest(),
-        bestBuyRequest(),
-        etsyRequest(),
         wildberriesRequest(),
       ]);
 
@@ -494,15 +232,15 @@ export const Resources: React.FC<ResourcesProps> = ({
 
     void loadResources();
     return () => controller.abort();
-  }, [cacheKey, normalizedTitle, productQuery, ebayAccessToken, bestBuyApiKey, etsyApiKey]);
+  }, [cacheKey, normalizedTitle, productQuery]);
 
   return (
     <S.ResourcesContainer $visible={visible}>
       <S.ResourcesHeader>
-        <S.ResourcesTitle>Товары для осуществления вашей мечты</S.ResourcesTitle>
+        <div>
+          <PlanSectionTitle>Товары для осуществления вашей мечты</PlanSectionTitle>
+        </div>
       </S.ResourcesHeader>
-
-      {isLoading && <S.ResourcesMessage>Ищем подходящие товары...</S.ResourcesMessage>}
 
       {productQuery && (
         <S.StoreLinks>
@@ -523,9 +261,11 @@ export const Resources: React.FC<ResourcesProps> = ({
         </S.StoreLinks>
       )}
 
+      {isLoading && <S.ResourcesMessage>Ищем подходящие товары...</S.ResourcesMessage>}
+
       {!isLoading && wbUnavailable && (
         <S.ResourcesMessage>
-          Не удалось загрузить карточки Wildberries. Можно открыть поиск в магазине.
+          Не удалось загрузить карточки товаров. Можно открыть поиск в магазине.
         </S.ResourcesMessage>
       )}
 
