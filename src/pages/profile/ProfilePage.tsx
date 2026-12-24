@@ -64,9 +64,6 @@ export const ProfilePage = () => {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [avatarUploading, setAvatarUploading] = useState(false);
   const [avatarError, setAvatarError] = useState<string>("");
-  const [dailyCheckIns, setDailyCheckIns] = useState(true);
-  const [weeklyReflection, setWeeklyReflection] = useState(true);
-  const [planAdjustments, setPlanAdjustments] = useState(false);
 
   const { data: me, isLoading, isError, refetch } = useGetMeQuery();
   const [updateProfile, { isLoading: savingProfile }] = useUpdateProfileMutation();
@@ -769,6 +766,19 @@ export const ProfilePage = () => {
                     </S.PasswordInputWrapper>
                   </S.InputGroup>
 
+                  {passwordFeedback && (
+                    <div
+                      role="alert"
+                      style={{
+                        color: passwordFeedback.type === "error" ? "#ef4444" : "#22c55e",
+                        fontSize: 13,
+                        marginBottom: 12,
+                      }}
+                    >
+                      {passwordFeedback.text}
+                    </div>
+                  )}
+
                   {pwdOpen && (
                     <>
                       <S.InputGroup>
@@ -804,19 +814,6 @@ export const ProfilePage = () => {
                         </S.InputGroup>
                       </S.FormRow>
 
-                      {passwordFeedback && (
-                        <div
-                          role="alert"
-                          style={{
-                            color: passwordFeedback.type === "error" ? "#ef4444" : "#22c55e",
-                            fontSize: 13,
-                            marginBottom: 12,
-                          }}
-                        >
-                          {passwordFeedback.text}
-                        </div>
-                      )}
-
                       <div style={{ display: "flex", gap: 12, alignItems: "center" }}>
                         <S.SaveButton
                           type="button"
@@ -843,57 +840,6 @@ export const ProfilePage = () => {
                       </div>
                     </>
                   )}
-                </S.Section>
-
-                {/* ====== УВЕДОМЛЕНИЯ (локально) ====== */}
-                <S.Section style={{ borderBottom: "none" }}>
-                  <h3>Уведомления</h3>
-                  <p>Выберите, какие напоминания вы хотите получать.</p>
-
-                  <S.NotificationRow>
-                    <div>
-                      <h4>Ежедневные отметки</h4>
-                      <p>Короткое напоминание о плане на сегодня.</p>
-                    </div>
-                    <S.ToggleSwitch>
-                      <input
-                        type="checkbox"
-                        checked={dailyCheckIns}
-                        onChange={() => setDailyCheckIns(!dailyCheckIns)}
-                      />
-                      <span></span>
-                    </S.ToggleSwitch>
-                  </S.NotificationRow>
-
-                  <S.NotificationRow>
-                    <div>
-                      <h4>Еженедельный итог</h4>
-                      <p>Воскресный обзор вашего прогресса.</p>
-                    </div>
-                    <S.ToggleSwitch>
-                      <input
-                        type="checkbox"
-                        checked={weeklyReflection}
-                        onChange={() => setWeeklyReflection(!weeklyReflection)}
-                      />
-                      <span></span>
-                    </S.ToggleSwitch>
-                  </S.NotificationRow>
-
-                  <S.NotificationRow>
-                    <div>
-                      <h4>Корректировка плана</h4>
-                      <p>Когда Dot замечает, что план можно улучшить.</p>
-                    </div>
-                    <S.ToggleSwitch>
-                      <input
-                        type="checkbox"
-                        checked={planAdjustments}
-                        onChange={() => setPlanAdjustments(!planAdjustments)}
-                      />
-                      <span></span>
-                    </S.ToggleSwitch>
-                  </S.NotificationRow>
                 </S.Section>
               </>
             )}

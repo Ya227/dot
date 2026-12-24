@@ -62,6 +62,31 @@ export const HeroGrid = styled.div`
   }
 `;
 
+export const HeroImage = styled.img`
+  display: block;
+  width: 100%;
+  max-width: 580px;
+  height: auto;
+  justify-self: center;
+  object-fit: contain;
+
+  border-radius: 24px;
+  border: 1px solid rgba(255, 255, 255, 0.9);
+
+  box-shadow:
+    0 30px 70px rgba(91, 33, 182, 0.14),
+    0 10px 25px rgba(0, 0, 0, 0.06);
+
+  transition: transform 0.35s ease, box-shadow 0.35s ease;
+
+  &:hover {
+    transform: translateY(-7px);
+    box-shadow:
+      0 38px 80px rgba(91, 33, 182, 0.2),
+      0 15px 30px rgba(0, 0, 0, 0.08);
+  }
+`;
+
 export const HeroCopy = styled.div`
   h1 {
     font-size: clamp(32px, 5vw, 64px);

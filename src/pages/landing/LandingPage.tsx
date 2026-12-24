@@ -3,8 +3,9 @@ import React from "react";
 import { useNavigate } from "react-router-dom";
 
 import * as S from "./LandingPage.styles";
-import ChatMockup from "../../components/chatMockup/chatMocup";
 import { featuresList } from "../../components/features/features";
+
+import image from "../../../public/landing.jpg";
 
 const featureIconClasses = ["icon-purple", "icon-green", "icon-orange"];
 
@@ -74,7 +75,16 @@ export const Landing = () => {
                 </S.WatchLink>
               </S.HeroActions>
             </S.HeroCopy>
-            <ChatMockup />
+            <img
+                src={image}
+                alt="Интерфейс приложения Dot"
+                style={{
+                    width: "100%",
+                    height: "600px",
+                    objectFit: "contain",
+                    borderRadius: "20px",
+                }}
+                />
           </S.HeroGrid>
         </S.Container>
       </S.HeroSection>
