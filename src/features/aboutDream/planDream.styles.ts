@@ -55,7 +55,7 @@ export const PlanSummary = styled.div`
     gap: 0.75rem;
     padding: 1rem;
 
-    & > :first-child {
+    & > div:first-of-type {
       grid-column: 1 / -1;
     }
   }
@@ -283,7 +283,7 @@ export const DraftRow = styled.div`
     grid-template-columns: minmax(0, 1fr) 44px;
     gap: 0.5rem;
 
-    & > :first-child {
+    & > input:first-of-type {
       grid-column: 1 / -1;
     }
   }

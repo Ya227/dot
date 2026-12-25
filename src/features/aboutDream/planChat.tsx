@@ -60,6 +60,7 @@ export const PlanChat: React.FC<PlanChatProps> = (props) => {
 
       <S.ChatForm onSubmit={(event) => void submitMessage(event)}>
         <S.ChatInput
+          name="message"
           aria-label="Ваше сообщение"
           placeholder={
             features.resources
