@@ -1,13 +1,13 @@
 import "@testing-library/jest-dom/jest-globals";
-import { afterEach, beforeEach, describe, expect, it, jest } from "@jest/globals";
-import { TextEncoder, TextDecoder } from "node:util";
 
 if (typeof global.TextEncoder === "undefined") {
   global.TextEncoder = TextEncoder;
   global.TextDecoder = TextDecoder;
 }
 
-import React from "react";
+import { TextEncoder, TextDecoder } from "node:util";
+
+import { afterEach, beforeEach, describe, expect, it, jest } from "@jest/globals";
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
@@ -15,8 +15,12 @@ import { ProfilePage } from "../../src/pages/profile/ProfilePage";
 import { mockMe, createAuthApiMock } from "../mocks/api";
 
 const mockApi = createAuthApiMock();
+const mockLogout = jest.fn();
+const mockClearSessionAndRedirect = jest.fn();
 
 jest.mock("../../src/services/authApi", () => ({
+  useLogoutMutation: () => [mockLogout, { isLoading: false }],
+  clearSessionAndRedirect: () => mockClearSessionAndRedirect(),
   useGetMeQuery: () => mockApi.useGetMeQuery(),
   useUpdateProfileMutation: () => mockApi.useUpdateProfileMutation(),
   useChangeEmailMutation: () => mockApi.useChangeEmailMutation(),
@@ -57,6 +61,13 @@ afterEach(() => {
 });
 
 describe("ProfilePage", () => {
+  it("завершает сеанс и переходит ко входу по кнопке выхода", async () => {
+    render(<ProfilePage />);
+    await userEvent.click(screen.getByRole("button", { name: "Выйти из аккаунта" }));
+    expect(mockLogout).toHaveBeenCalledTimes(1);
+    expect(mockClearSessionAndRedirect).toHaveBeenCalledTimes(1);
+  });
+
   it("показывает 'Загрузка профиля…' при isLoading", () => {
     mockApi.useGetMeQuery.mockReturnValue({
       data: undefined,
@@ -77,9 +88,7 @@ describe("ProfilePage", () => {
       refetch,
     });
     render(<ProfilePage />);
-    expect(
-      screen.getByText(/Не удалось загрузить профиль/i)
-    ).toBeInTheDocument();
+    expect(screen.getByText(/Не удалось загрузить профиль/i)).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: /Повторить/i }));
     expect(refetch).toHaveBeenCalledTimes(1);
   });
@@ -111,9 +120,7 @@ describe("ProfilePage", () => {
     render(<ProfilePage />);
     await userEvent.click(screen.getByRole("button", { name: "Подписка" }));
     expect(screen.getByText(/Тарифы и подписка/i)).toBeInTheDocument();
-    expect(
-      screen.getByText(/Первая мечта с ИИ — бесплатно/i)
-    ).toBeInTheDocument();
+    expect(screen.getByText(/Первая мечта с ИИ — бесплатно/i)).toBeInTheDocument();
   });
 
   it("блок уведомлений отсутствует", () => {
@@ -128,13 +135,8 @@ describe("ProfilePage", () => {
   });
 
   it("сохраняет имя при изменении и показывает успех", async () => {
-    const updateProfile = jest
-      .fn()
-      .mockReturnValue({ unwrap: () => Promise.resolve({}) });
-    mockApi.useUpdateProfileMutation.mockReturnValue([
-      updateProfile,
-      { isLoading: false },
-    ]);
+    const updateProfile = jest.fn().mockReturnValue({ unwrap: () => Promise.resolve({}) });
+    mockApi.useUpdateProfileMutation.mockReturnValue([updateProfile, { isLoading: false }]);
 
     render(<ProfilePage />);
     const firstNameInput = screen.getByLabelText("Имя");
@@ -158,12 +160,8 @@ describe("ProfilePage", () => {
     render(<ProfilePage />);
     await userEvent.clear(screen.getByLabelText("Имя"));
     await userEvent.clear(screen.getByLabelText("Фамилия"));
-    await userEvent.click(
-      screen.getByRole("button", { name: /Сохранить имя/i })
-    );
-    expect(
-      await screen.findByText(/Укажите хотя бы имя или фамилию/i)
-    ).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: /Сохранить имя/i }));
+    expect(await screen.findByText(/Укажите хотя бы имя или фамилию/i)).toBeInTheDocument();
   });
 
   it("отменяет изменения имени по кнопке 'Отмена'", async () => {
@@ -182,17 +180,11 @@ describe("ProfilePage", () => {
     await userEvent.clear(emailInput);
     await userEvent.type(emailInput, "not-an-email");
 
-    const emailPwdInput = document.querySelector(
-      'input[type="password"]'
-    ) as HTMLInputElement;
+    const emailPwdInput = document.querySelector('input[type="password"]') as HTMLInputElement;
     await userEvent.type(emailPwdInput, "secret123");
 
-    await userEvent.click(
-      screen.getByRole("button", { name: /Сменить email/i })
-    );
-    expect(
-      await screen.findByText(/Некорректный формат email/i)
-    ).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: /Сменить email/i }));
+    expect(await screen.findByText(/Некорректный формат email/i)).toBeInTheDocument();
   });
 
   it("требует текущий пароль для смены email", async () => {
@@ -200,36 +192,23 @@ describe("ProfilePage", () => {
     const emailInput = screen.getByLabelText(/Новый email/i);
     await userEvent.clear(emailInput);
     await userEvent.type(emailInput, "new@example.com");
-    await userEvent.click(
-      screen.getByRole("button", { name: /Сменить email/i })
-    );
-    expect(
-      await screen.findByText(/Введите текущий пароль/i)
-    ).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: /Сменить email/i }));
+    expect(await screen.findByText(/Введите текущий пароль/i)).toBeInTheDocument();
   });
 
   it("успешно меняет email", async () => {
-    const changeEmail = jest
-      .fn()
-      .mockReturnValue({ unwrap: () => Promise.resolve({}) });
-    mockApi.useChangeEmailMutation.mockReturnValue([
-      changeEmail,
-      { isLoading: false },
-    ]);
+    const changeEmail = jest.fn().mockReturnValue({ unwrap: () => Promise.resolve({}) });
+    mockApi.useChangeEmailMutation.mockReturnValue([changeEmail, { isLoading: false }]);
 
     render(<ProfilePage />);
     const emailInput = screen.getByLabelText(/Новый email/i);
     await userEvent.clear(emailInput);
     await userEvent.type(emailInput, "new@example.com");
 
-    const emailPwdInput = document.querySelector(
-      'input[type="password"]'
-    ) as HTMLInputElement;
+    const emailPwdInput = document.querySelector('input[type="password"]') as HTMLInputElement;
     await userEvent.type(emailPwdInput, "secret123");
 
-    await userEvent.click(
-      screen.getByRole("button", { name: /Сменить email/i })
-    );
+    await userEvent.click(screen.getByRole("button", { name: /Сменить email/i }));
 
     await waitFor(() => {
       expect(changeEmail).toHaveBeenCalledWith({
@@ -244,111 +223,66 @@ describe("ProfilePage", () => {
     const changeEmail = jest.fn().mockReturnValue({
       unwrap: () => Promise.reject({ status: 409 }),
     });
-    mockApi.useChangeEmailMutation.mockReturnValue([
-      changeEmail,
-      { isLoading: false },
-    ]);
+    mockApi.useChangeEmailMutation.mockReturnValue([changeEmail, { isLoading: false }]);
 
     render(<ProfilePage />);
     const emailInput = screen.getByLabelText(/Новый email/i);
     await userEvent.clear(emailInput);
     await userEvent.type(emailInput, "taken@example.com");
 
-    const emailPwdInput = document.querySelector(
-      'input[type="password"]'
-    ) as HTMLInputElement;
+    const emailPwdInput = document.querySelector('input[type="password"]') as HTMLInputElement;
     await userEvent.type(emailPwdInput, "secret123");
 
-    await userEvent.click(
-      screen.getByRole("button", { name: /Сменить email/i })
-    );
-    expect(
-      await screen.findByText(/Этот email уже занят/i)
-    ).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: /Сменить email/i }));
+    expect(await screen.findByText(/Этот email уже занят/i)).toBeInTheDocument();
   });
 
   it("открывает форму смены пароля", async () => {
     render(<ProfilePage />);
     expect(screen.queryByLabelText("Новый пароль")).not.toBeInTheDocument();
-    await userEvent.click(
-      screen.getByRole("button", { name: /Изменить пароль/i })
-    );
+    await userEvent.click(screen.getByRole("button", { name: /Изменить пароль/i }));
     expect(screen.getByLabelText("Новый пароль")).toBeInTheDocument();
   });
 
   it("валидирует длину пароля (меньше 8 байт)", async () => {
     render(<ProfilePage />);
-    await userEvent.click(
-      screen.getByRole("button", { name: /Изменить пароль/i })
-    );
+    await userEvent.click(screen.getByRole("button", { name: /Изменить пароль/i }));
 
-    const currentPwdInput = document.getElementById(
-      "current-password"
-    ) as HTMLInputElement;
+    const currentPwdInput = document.getElementById("current-password") as HTMLInputElement;
     await userEvent.type(currentPwdInput, "oldpass");
     await userEvent.type(screen.getByLabelText("Новый пароль"), "short");
-    await userEvent.type(
-      screen.getByLabelText("Повторите новый пароль"),
-      "short"
-    );
+    await userEvent.type(screen.getByLabelText("Повторите новый пароль"), "short");
 
-    await userEvent.click(
-      screen.getByRole("button", { name: /Сменить пароль/i })
-    );
+    await userEvent.click(screen.getByRole("button", { name: /Сменить пароль/i }));
     expect(await screen.findByText(/от 8 до 72 байт/i)).toBeInTheDocument();
   });
 
   it("валидирует несовпадение паролей", async () => {
     render(<ProfilePage />);
-    await userEvent.click(
-      screen.getByRole("button", { name: /Изменить пароль/i })
-    );
+    await userEvent.click(screen.getByRole("button", { name: /Изменить пароль/i }));
 
-    const currentPwdInput = document.getElementById(
-      "current-password"
-    ) as HTMLInputElement;
+    const currentPwdInput = document.getElementById("current-password") as HTMLInputElement;
     await userEvent.type(currentPwdInput, "oldpass");
     await userEvent.type(screen.getByLabelText("Новый пароль"), "newpassword");
-    await userEvent.type(
-      screen.getByLabelText("Повторите новый пароль"),
-      "different"
-    );
+    await userEvent.type(screen.getByLabelText("Повторите новый пароль"), "different");
 
-    await userEvent.click(
-      screen.getByRole("button", { name: /Сменить пароль/i })
-    );
-    expect(
-      await screen.findByText(/Новые пароли не совпадают/i)
-    ).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: /Сменить пароль/i }));
+    expect(await screen.findByText(/Новые пароли не совпадают/i)).toBeInTheDocument();
   });
 
   it("успешно меняет пароль", async () => {
-    const changePassword = jest
-      .fn()
-      .mockReturnValue({ unwrap: () => Promise.resolve({}) });
-    mockApi.useChangePasswordMutation.mockReturnValue([
-      changePassword,
-      { isLoading: false },
-    ]);
+    const changePassword = jest.fn().mockReturnValue({ unwrap: () => Promise.resolve({}) });
+    mockApi.useChangePasswordMutation.mockReturnValue([changePassword, { isLoading: false }]);
 
     render(<ProfilePage />);
-    await userEvent.click(
-      screen.getByRole("button", { name: /Изменить пароль/i })
-    );
+    await userEvent.click(screen.getByRole("button", { name: /Изменить пароль/i }));
 
-    const currentPwdInput = document.getElementById(
-      "current-password"
-    ) as HTMLInputElement;
+    const currentPwdInput = document.getElementById("current-password") as HTMLInputElement;
     await userEvent.type(currentPwdInput, "oldpass");
     await userEvent.type(screen.getByLabelText("Новый пароль"), "newpassword");
-    await userEvent.type(
-      screen.getByLabelText("Повторите новый пароль"),
-      "newpassword"
-    );
+    await userEvent.type(screen.getByLabelText("Повторите новый пароль"), "newpassword");
 
-    await userEvent.click(
-      screen.getByRole("button", { name: /Сменить пароль/i })
-    );
+    await userEvent.click(screen.getByRole("button", { name: /Сменить пароль/i }));
 
     await waitFor(() => {
       expect(changePassword).toHaveBeenCalledWith({
@@ -364,39 +298,23 @@ describe("ProfilePage", () => {
     const changePassword = jest.fn().mockReturnValue({
       unwrap: () => Promise.reject({ status: 400 }),
     });
-    mockApi.useChangePasswordMutation.mockReturnValue([
-      changePassword,
-      { isLoading: false },
-    ]);
+    mockApi.useChangePasswordMutation.mockReturnValue([changePassword, { isLoading: false }]);
 
     render(<ProfilePage />);
-    await userEvent.click(
-      screen.getByRole("button", { name: /Изменить пароль/i })
-    );
+    await userEvent.click(screen.getByRole("button", { name: /Изменить пароль/i }));
 
-    const currentPwdInput = document.getElementById(
-      "current-password"
-    ) as HTMLInputElement;
+    const currentPwdInput = document.getElementById("current-password") as HTMLInputElement;
     await userEvent.type(currentPwdInput, "wrong");
     await userEvent.type(screen.getByLabelText("Новый пароль"), "newpassword");
-    await userEvent.type(
-      screen.getByLabelText("Повторите новый пароль"),
-      "newpassword"
-    );
+    await userEvent.type(screen.getByLabelText("Повторите новый пароль"), "newpassword");
 
-    await userEvent.click(
-      screen.getByRole("button", { name: /Сменить пароль/i })
-    );
-    expect(
-      await screen.findByText(/Текущий пароль неверен/i)
-    ).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: /Сменить пароль/i }));
+    expect(await screen.findByText(/Текущий пароль неверен/i)).toBeInTheDocument();
   });
 
   it("отклоняет неподдерживаемый тип файла для аватара", async () => {
     render(<ProfilePage />);
-    const input = document.querySelector(
-      'input[type="file"]'
-    ) as HTMLInputElement;
+    const input = document.querySelector('input[type="file"]') as HTMLInputElement;
     const file = new File(["data"], "avatar.gif", { type: "image/gif" });
     Object.defineProperty(input, "files", {
       value: [file],
@@ -404,16 +322,12 @@ describe("ProfilePage", () => {
     });
     input.dispatchEvent(new Event("change", { bubbles: true }));
 
-    expect(
-      await screen.findByText(/Допустимы только JPEG, PNG или WebP/i)
-    ).toBeInTheDocument();
+    expect(await screen.findByText(/Допустимы только JPEG, PNG или WebP/i)).toBeInTheDocument();
   });
 
   it("отклоняет файл больше 5 МБ", async () => {
     render(<ProfilePage />);
-    const input = document.querySelector(
-      'input[type="file"]'
-    ) as HTMLInputElement;
+    const input = document.querySelector('input[type="file"]') as HTMLInputElement;
     const big = new File([new Uint8Array(5 * 1024 * 1024 + 1)], "big.png", {
       type: "image/png",
     });

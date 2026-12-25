@@ -78,6 +78,7 @@ export const baseQueryWithReauth: BaseQueryFn<string | FetchArgs, unknown, unkno
     result.error?.status !== 401 ||
     !getAccessToken() ||
     api.endpoint === "login" ||
+    api.endpoint === "logout" ||
     api.endpoint === "register"
   ) {
     return result;

@@ -3,6 +3,8 @@ import React, { useEffect, useId, useRef, useState } from "react";
 import * as S from "./ProfilePage.styles";
 import { features } from "../../brojs";
 import {
+  clearSessionAndRedirect,
+  useLogoutMutation,
   useGetMeQuery,
   useUpdateProfileMutation,
   useChangeEmailMutation,
@@ -67,9 +69,15 @@ export const ProfilePage = () => {
   const [avatarError, setAvatarError] = useState<string>("");
 
   const { data: me, isLoading, isError, refetch } = useGetMeQuery();
+  const [logout, { isLoading: loggingOut }] = useLogoutMutation();
   const [updateProfile, { isLoading: savingProfile }] = useUpdateProfileMutation();
   const [changeEmail, { isLoading: savingEmail }] = useChangeEmailMutation();
   const [changePassword, { isLoading: savingPassword }] = useChangePasswordMutation();
+
+  const handleLogout = async () => {
+    await logout();
+    clearSessionAndRedirect();
+  };
 
   // ---- Имя/фамилия ----
   const [firstName, setFirstName] = useState("");
@@ -846,6 +854,9 @@ export const ProfilePage = () => {
             )}
           </S.SettingsCard>
         </S.ContentGrid>
+        <S.LogoutButton type="button" onClick={handleLogout} disabled={loggingOut}>
+          {loggingOut ? "Выходим…" : "Выйти из аккаунта"}
+        </S.LogoutButton>
       </S.Container>
     </S.PageWrapper>
   );

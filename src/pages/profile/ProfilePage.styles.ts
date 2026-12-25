@@ -303,6 +303,29 @@ export const Footer = styled.div`
   background: #fafafa;
 `;
 
+export const LogoutButton = styled.button`
+  display: block;
+  margin: 24px auto 0;
+  padding: 12px 24px;
+  border: 1px solid #efb5b5;
+  border-radius: 10px;
+  background: white;
+  color: #b42318;
+  font: inherit;
+  font-size: 15px;
+  font-weight: 600;
+  cursor: pointer;
+
+  &:hover {
+    background: #fff1f0;
+  }
+
+  &:disabled {
+    opacity: 0.65;
+    cursor: wait;
+  }
+`;
+
 export const SaveButton = styled.button`
   background: var(--purple);
   color: white;

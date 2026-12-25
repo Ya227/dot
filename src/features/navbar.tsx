@@ -13,7 +13,10 @@ export const Navbar = () => {
   const location = useLocation();
   const navigate = useNavigate();
   const isLandingPage = location.pathname === "/";
-  const { refetch } = useGetMeQuery(undefined, { skip: !getAccessToken() });
+  const { data: me, refetch } = useGetMeQuery(undefined, { skip: !getAccessToken() });
+  const [failedAvatar, setFailedAvatar] = React.useState<string>();
+  const avatar = me?.avatar_url?.trim();
+  const initial = (me?.first_name?.trim() || me?.email?.trim() || "")[0]?.toUpperCase();
 
   const handleLogoClick = async () => {
     if (!getAccessToken()) {
@@ -56,8 +59,14 @@ export const Navbar = () => {
                 Привычки
               </S.NavLink>
             )}
-            <Link to="/profile">
-              <S.ProfileAvatar>A</S.ProfileAvatar>
+            <Link to="/profile" aria-label="Профиль" style={{ textDecoration: "none" }}>
+              <S.ProfileAvatar>
+                {avatar && avatar !== failedAvatar ? (
+                  <img src={avatar} alt="" onError={() => setFailedAvatar(avatar)} />
+                ) : (
+                  initial
+                )}
+              </S.ProfileAvatar>
             </Link>
           </S.NavActions>
         )}

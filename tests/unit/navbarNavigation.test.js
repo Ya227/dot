@@ -46,6 +46,30 @@ describe("Навигация пользователя", () => {
     useGetMeQuery.mockReturnValue({ refetch });
   });
 
+  it("показывает первую букву имени без фото и открывает профиль", () => {
+    getAccessToken.mockReturnValue("test-token");
+    useGetMeQuery.mockReturnValue({ data: { first_name: " яна " }, refetch });
+    renderNavbar("/dashboard");
+    const profile = screen.getByRole("link", { name: "Профиль" });
+    expect(profile.textContent).toBe("Я");
+    fireEvent.click(profile);
+    expect(screen.getByTestId("location").textContent).toBe("/profile");
+  });
+
+  it("показывает фото и заменяет его буквой имени при ошибке загрузки", () => {
+    getAccessToken.mockReturnValue("test-token");
+    useGetMeQuery.mockReturnValue({
+      data: { first_name: "Яна", avatar_url: "/yana.jpg" },
+      refetch,
+    });
+    renderNavbar("/dashboard");
+    const profile = screen.getByRole("link", { name: "Профиль" });
+    const photo = profile.querySelector("img");
+    expect(photo.getAttribute("src")).toBe("/yana.jpg");
+    fireEvent.error(photo);
+    expect(profile.textContent).toBe("Я");
+  });
+
   it("возвращает гостя на главную при нажатии на логотип", () => {
     renderNavbar("/profile");
     clickLogo();
