@@ -3,6 +3,7 @@ import React from "react";
 import { useLocation, useNavigate, Link } from "react-router-dom";
 
 import * as S from "./navbar.styles";
+import { features } from "../brojs";
 import { getAccessToken, useGetMeQuery } from "../services/authApi";
 
 export const getLogoDestination = (isAuthenticated: boolean): string =>
@@ -47,12 +48,14 @@ export const Navbar = () => {
             >
               Дашборд
             </S.NavLink>
-            <S.NavLink
-              isActive={location.pathname === "/habits"}
-              onClick={() => navigate("/habits")}
-            >
-              Привычки
-            </S.NavLink>
+            {features.habits && (
+              <S.NavLink
+                isActive={location.pathname === "/habits"}
+                onClick={() => navigate("/habits")}
+              >
+                Привычки
+              </S.NavLink>
+            )}
             <Link to="/profile">
               <S.ProfileAvatar>A</S.ProfileAvatar>
             </Link>

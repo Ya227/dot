@@ -5,6 +5,7 @@ import styled from "@emotion/styled";
 import { useNavigate } from "react-router-dom";
 
 import im1 from "../../public/default.jpg";
+import { features } from "../brojs";
 import { WelcomeBanner } from "../components/welcomeBanner/welcomeBanner";
 import { CreateDreamForm } from "../features/createDreamForm/createDreamForm";
 import { DreamCard } from "../features/dreamCard/dreamCard";
@@ -32,7 +33,7 @@ const CardsGrid = styled.div`
 
 const DashboardLayout = styled.div`
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(300px, 360px);
+  grid-template-columns: minmax(0, 1fr) ${features.habits ? "minmax(300px, 360px)" : ""};
   gap: 32px;
 
   @media (max-width: 1024px) {
@@ -262,10 +263,12 @@ function Dashboard() {
           </CardsGrid>
         </div>
 
-        <Sidebar>
-          <StreakCard />
-          <WeekProgress />
-        </Sidebar>
+        {features.habits && (
+          <Sidebar>
+            <StreakCard />
+            <WeekProgress />
+          </Sidebar>
+        )}
       </DashboardLayout>
 
       {editingDream && (

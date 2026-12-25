@@ -5,6 +5,7 @@ import remarkGfm from "remark-gfm";
 
 import * as S from "./planChat.styles";
 import { PlanSectionSubtitle, PlanSectionTitle } from "./planDream.styles";
+import { features } from "../../brojs";
 import {
   ChatMessage,
   getApiErrorMessage,
@@ -24,7 +25,9 @@ interface PlanChatProps {
 }
 
 const getWelcomeMessage = (dreamTitle: string) =>
-  `Привет! Помогу с мечтой «${dreamTitle}». Можете попросить составить план, задать вопрос или найти необходимые материалы и товары.`;
+  features.resources
+    ? `Привет! Помогу с мечтой «${dreamTitle}». Можете попросить составить план, задать вопрос или найти необходимые материалы и товары.`
+    : `Привет! Помогу с мечтой «${dreamTitle}». Можете попросить составить план или задать вопрос.`;
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
@@ -221,7 +224,9 @@ export const PlanChat: React.FC<PlanChatProps> = ({
         <S.ChatAvatar aria-hidden="true">✦</S.ChatAvatar>
         <S.ChatHeaderInfo>
           <strong>Dot — помощник по мечте</strong>
-          <span>Обсудите мечту «{dreamTitle}», найдите ресурсы и составьте план</span>
+          <span>
+            Обсудите мечту «{dreamTitle}»{features.resources && ", найдите ресурсы"} и составьте план
+          </span>
         </S.ChatHeaderInfo>
         <S.MobileHide aria-hidden="true">● На связи</S.MobileHide>
       </S.ChatHeader>
@@ -259,7 +264,7 @@ export const PlanChat: React.FC<PlanChatProps> = ({
                 )}
               </S.MessageBubble>
             </S.MessageRow>
-            {Array.isArray(message.plan) && (
+            {Array.isArray(message.plan) && (features.habits || message.plan.length > 0) && (
               <S.PlanPreview>
                 <S.PlanPreviewHeader>
                   <strong>
@@ -285,7 +290,7 @@ export const PlanChat: React.FC<PlanChatProps> = ({
                     })}
                   </S.PlanStage>
                 ))}
-                {Array.isArray(message.habits) && message.habits.length ? (
+                {features.habits && Array.isArray(message.habits) && message.habits.length ? (
                   <S.PlanStage>
                     {message.plan.length > 0 && <h3>Ежедневные привычки</h3>}
                     {message.habits.map((habit) => (
@@ -302,6 +307,8 @@ export const PlanChat: React.FC<PlanChatProps> = ({
                         ? "План сохранён и доступен во вкладке «План»"
                         : "Сохранено в разделе «Привычки»"}
                     </span>
+                  ) : !features.habits && message.habits?.length ? (
+                    <span>Для сохранения попросите ИИ составить план только из этапов и задач.</span>
                   ) : message.proposalId &&
                     message.expiresAt &&
                     Date.parse(message.expiresAt) > Date.now() ? (
@@ -342,7 +349,11 @@ export const PlanChat: React.FC<PlanChatProps> = ({
       <S.ChatForm onSubmit={(event) => void submitMessage(event)}>
         <S.ChatInput
           aria-label="Ваше сообщение"
-          placeholder="Задайте вопрос, попросите найти ресурсы или составить план..."
+          placeholder={
+            features.resources
+              ? "Задайте вопрос, попросите найти ресурсы или составить план..."
+              : "Задайте вопрос или попросите составить план..."
+          }
           value={input}
           onChange={(event) => setInput(event.target.value)}
           onKeyDown={(event) => {

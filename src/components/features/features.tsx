@@ -1,5 +1,7 @@
 import React from "react";
 
+import { features } from "../../brojs";
+
 const ChatIcon = () => (
   <svg
     width="18"
@@ -48,22 +50,27 @@ const BoardIcon = () => (
   </svg>
 );
 
-const features = [
+const cards = [
   [
+    features.chat,
     ChatIcon,
     "Превращайте мечты в планы",
     "Расскажите о своей мечте ИИ-помощнику. Он поможет разбить большую цель на понятные этапы и конкретные задачи.",
   ],
   [
+    features.chat,
     HabitsIcon,
     "Обсуждайте и корректируйте",
     "Общайтесь с ИИ, уточняйте детали, задавайте вопросы и меняйте предложенный план под свои возможности.",
   ],
   [
+    features.board,
     BoardIcon,
     "Следите за движением к мечте",
     "Храните свои цели, работайте с задачами, отслеживайте прогресс и создавайте доску мечты с вдохновляющими материалами.",
   ],
 ] as const;
 
-export const featuresList = features;
+export const featuresList = cards
+  .filter(([enabled]) => enabled)
+  .map(([, icon, title, text]) => [icon, title, text] as const);

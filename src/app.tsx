@@ -1,7 +1,8 @@
 import React from "react";
 
-import { BrowserRouter, Route, Routes, Outlet } from "react-router-dom";
+import { BrowserRouter, Navigate, Route, Routes, Outlet } from "react-router-dom";
 
+import { appPath, features } from "./brojs";
 import Navbar from "./features/navbar";
 import AboutDream from "./pages/aboutDream/aboutDream";
 import Dashboard from "./pages/dashboard";
@@ -27,12 +28,15 @@ const BlankLayout = () => (
 
 export const App = () => {
   return (
-    <BrowserRouter basename="/dot">
+    <BrowserRouter basename={appPath}>
       <Routes>
         <Route element={<MainLayout />}>
           <Route path="/" element={<Landing />} />
           <Route path="/dashboard" element={<Dashboard />} />
-          <Route path="/habits" element={<Habits />} />
+          <Route
+            path="/habits"
+            element={features.habits ? <Habits /> : <Navigate to="/dashboard" replace />}
+          />
           <Route path="/profile" element={<ProfilePage />} />
           <Route path="/dreamform" element={<FormDreams />} />
           <Route path="/aboutDream/:id" element={<AboutDream />} />

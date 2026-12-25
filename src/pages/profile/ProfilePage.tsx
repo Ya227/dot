@@ -1,6 +1,7 @@
 import React, { useEffect, useId, useRef, useState } from "react";
 
 import * as S from "./ProfilePage.styles";
+import { features } from "../../brojs";
 import {
   useGetMeQuery,
   useUpdateProfileMutation,
@@ -456,9 +457,9 @@ export const ProfilePage = () => {
                         gap: 6,
                       }}
                     >
-                      <li>✅ ИИ-чат для одной мечты</li>
+                      {features.chat && <li>✅ ИИ-чат для одной мечты</li>}
                       <li>✅ Неограниченное число мечт вручную</li>
-                      <li>✅ Базовые привычки</li>
+                      {features.habits && <li>✅ Базовые привычки</li>}
                     </ul>
                     <button
                       type="button"

@@ -1,5 +1,6 @@
 // Markdown packages use ESM, while the Jest tests use CommonJS.
 const markdownModules = [
+  "@brojs/cli",
   "react-markdown",
   "remark-.*",
   "unified",
@@ -39,9 +40,11 @@ module.exports = {
   projects: [
     {
       displayName: "frontend",
+      setupFiles: ["<rootDir>/tests/brojs-setup.js"],
       testEnvironment: "jsdom",
       testMatch: [
         "<rootDir>/tests/unit/api-base-url.test.js",
+        "<rootDir>/tests/unit/brojs.test.tsx",
         "<rootDir>/tests/unit/base-query-reauth.test.js",
         "<rootDir>/tests/unit/create-dream-form.test.tsx",
         "<rootDir>/tests/unit/create-habit-form.test.tsx",

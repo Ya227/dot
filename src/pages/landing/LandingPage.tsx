@@ -3,6 +3,7 @@ import React from "react";
 import { useNavigate } from "react-router-dom";
 
 import * as S from "./LandingPage.styles";
+import { features } from "../../brojs";
 import { featuresList } from "../../components/features/features";
 
 import image from "../../../public/landing.jpg";
@@ -54,25 +55,28 @@ export const Landing = () => {
                 <SparklesIcon /> Ваши мечты теперь осуществимы
               </S.Eyebrow>
               <h1>
-                Превращайте свои мечты в реальность <em>шаг за шагом, в ходе общения.</em>
+                Превращайте свои мечты в реальность{" "}
+                <em>{features.chat ? "шаг за шагом, в ходе общения." : "шаг за шагом."}</em>
               </h1>
               <p>
-                Ваш персональный ИИ-помощник разбивает амбициозные цели на части, адаптируется к
-                неожиданным жизненным обстоятельствам и вместе с вами радуется каждому сделанному
-                шагу.
+                {features.chat
+                  ? "Ваш персональный ИИ-помощник разбивает амбициозные цели на части, адаптируется к неожиданным жизненным обстоятельствам и вместе с вами радуется каждому сделанному шагу."
+                  : "Разбейте мечту на этапы, назначьте сроки и отмечайте выполненные задачи."}
               </p>
               <S.HeroActions>
                 <S.PrimaryButton onClick={() => navigate("/registration")}>
                   Создайте свою первую мечту
                 </S.PrimaryButton>
-                <S.WatchLink
-                  onClick={() =>
-                    document.getElementById("features")?.scrollIntoView({ behavior: "smooth" })
-                  }
-                >
-                  <span>▶</span>
-                  Смотрите как это работает
-                </S.WatchLink>
+                {featuresList.length > 0 && (
+                  <S.WatchLink
+                    onClick={() =>
+                      document.getElementById("features")?.scrollIntoView({ behavior: "smooth" })
+                    }
+                  >
+                    <span>▶</span>
+                    Смотрите как это работает
+                  </S.WatchLink>
+                )}
               </S.HeroActions>
             </S.HeroCopy>
             <img
@@ -88,32 +92,34 @@ export const Landing = () => {
           </S.HeroGrid>
         </S.Container>
       </S.HeroSection>
-      <S.FeaturesSection id="features">
-        <S.Container>
-          <S.SectionHeading>
-            <span>Создано для реальной жизни</span>
-            <h2>Более мягкий путь к вашей цели</h2>
-            <p>
-              Никаких жестких систем. Только поддержка, мотивация и помощь в планировании, когда это
-              необходимо. Dot помогает вам оставаться на пути к вашей мечте, даже когда жизнь
-              становится непредсказуемой.
-            </p>
-          </S.SectionHeading>
-          <S.FeaturesGrid>
-            {featuresList.map(([icon, title, text], index) => (
-              <S.FeatureCard key={title}>
-                <S.FeatureIconWrapper
-                  className={featureIconClasses[index % featureIconClasses.length]}
-                >
-                  {icon()}
-                </S.FeatureIconWrapper>
-                <h3>{title}</h3>
-                <p>{text}</p>
-              </S.FeatureCard>
-            ))}
-          </S.FeaturesGrid>
-        </S.Container>
-      </S.FeaturesSection>
+      {featuresList.length > 0 && (
+        <S.FeaturesSection id="features">
+          <S.Container>
+            <S.SectionHeading>
+              <span>Создано для реальной жизни</span>
+              <h2>Более мягкий путь к вашей цели</h2>
+              <p>
+                Никаких жестких систем. Только поддержка, мотивация и помощь в планировании, когда
+                это необходимо. Dot помогает вам оставаться на пути к вашей мечте, даже когда жизнь
+                становится непредсказуемой.
+              </p>
+            </S.SectionHeading>
+            <S.FeaturesGrid>
+              {featuresList.map(([icon, title, text], index) => (
+                <S.FeatureCard key={title}>
+                  <S.FeatureIconWrapper
+                    className={featureIconClasses[index % featureIconClasses.length]}
+                  >
+                    {icon()}
+                  </S.FeatureIconWrapper>
+                  <h3>{title}</h3>
+                  <p>{text}</p>
+                </S.FeatureCard>
+              ))}
+            </S.FeaturesGrid>
+          </S.Container>
+        </S.FeaturesSection>
+      )}
 
       <S.CtaSection>
         <S.CtaOrb className="left" />

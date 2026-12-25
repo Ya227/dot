@@ -238,7 +238,7 @@ export const SectionHeading = styled.div`
 export const FeaturesGrid = styled.div`
   display: grid;
   gap: 24px;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 290px), 1fr));
 
   @media (max-width: 960px) {
     grid-template-columns: 1fr;

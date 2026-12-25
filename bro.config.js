@@ -14,11 +14,14 @@ module.exports = {
   },
   features: {
     dot: {
-      // add your features here in the format [featureName]: { value: string }
+      habits: { value: "true" },
+      board: { value: "true" },
+      resources: { value: "true" },
+      chat: { value: "true" },
     },
   },
   config: {
-    "dot.api": "/api",
+    "dot.api": "http://localhost:3001/api/",
   },
   // Укажите путь к кастомному HTML-шаблону для prom-режима или оставьте undefined
   // htmlTemplatePath: undefined,
