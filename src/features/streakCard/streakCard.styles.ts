@@ -1,6 +1,8 @@
 import { keyframes } from "@emotion/react";
 import styled from "@emotion/styled";
 
+import { mobileCard, MobileButton } from "../../components/styles/mobileStats.styles";
+
 const flamePulse = keyframes`
   0%, 100% {
     transform: translateY(0) scale(1) rotate(-1deg);
@@ -45,76 +47,22 @@ export const StreakContainer = styled.div`
 `;
 
 export const MobileStreakCard = styled(StreakContainer)`
-  display: none;
-
-  @media (max-width: 700px) {
-    display: flex;
-  }
+  ${mobileCard}
 `;
 
-export const MobileStreakButton = styled.button`
-  display: none;
-
+export const MobileStreakButton = styled(MobileButton)`
   @media (max-width: 700px) {
-    position: fixed;
-    right: 18px;
     bottom: 22px;
-    z-index: 900;
-    width: 52px;
-    height: 52px;
-    padding: 0;
     border: 1px solid #fde6cc;
-    border-radius: 17px;
     background: linear-gradient(135deg, #fffbf5 0%, #fff5eb 100%);
     color: var(--warning);
     box-shadow: 0 6px 20px rgba(245, 158, 11, 0.24);
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    cursor: pointer;
   }
 
   svg {
     width: 25px;
     height: 25px;
   }
-`;
-
-export const MobileStreakBackdrop = styled.div`
-  display: none;
-
-  @media (max-width: 700px) {
-    position: fixed;
-    inset: 0;
-    z-index: 1200;
-    padding: 24px;
-    background: rgba(17, 24, 39, 0.48);
-    backdrop-filter: blur(2px);
-    align-items: center;
-    justify-content: center;
-    display: flex;
-  }
-`;
-
-export const MobileStreakDialog = styled.div`
-  width: min(360px, 100%);
-  position: relative;
-`;
-
-export const MobileStreakClose = styled.button`
-  position: absolute;
-  top: 8px;
-  right: 8px;
-  z-index: 1;
-  width: 32px;
-  height: 32px;
-  border: none;
-  border-radius: 9px;
-  background: rgba(255, 255, 255, 0.8);
-  color: var(--muted);
-  font-size: 22px;
-  line-height: 1;
-  cursor: pointer;
 `;
 
 export const IconWrapper = styled.div`

@@ -1,12 +1,15 @@
 import React, { useState } from "react";
 
 import * as S from "./habitsList.styles";
+import { AiBadge } from "../../components/aiBadge";
+import { DeleteDialog } from "../../components/DeleteDialog";
 
 export interface HabitItem {
   id: string;
   title: string;
   completedCount: number;
   dreamId: string | null;
+  isAiGenerated?: boolean;
   dreamTitle?: string;
   dreamImageUrl?: string | null;
   /** 7 булевых значений: Пн, Вт, Ср, Чт, Пт, Сб, Вс */
@@ -126,6 +129,7 @@ export const HabitsList: React.FC<HabitsListProps> = ({
               <S.HabitTextGroup>
                 <S.HabitTitleRow>
                   <S.HabitTitle>{habit.title}</S.HabitTitle>
+                  {habit.isAiGenerated && <AiBadge>ИИ</AiBadge>}
                   {habit.dreamTitle && (
                     <S.DreamTag title={habit.dreamTitle}>
                       <S.DreamTagText>{habit.dreamTitle}</S.DreamTagText>
@@ -142,25 +146,25 @@ export const HabitsList: React.FC<HabitsListProps> = ({
                   disabled={deletingHabitId === habit.id}
                   onClick={() => onDeleteHabit(habit)}
                 >
-                    {deletingHabitId === habit.id ? (
-                      <S.DeleteSpinner />
-                    ) : (
-                      <svg
-                        width="14"
-                        height="14"
-                        viewBox="0 0 24 24"
-                        fill="none"
-                        stroke="currentColor"
-                        strokeWidth="2"
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                        aria-hidden="true"
-                      >
-                        <polyline points="3 6 5 6 21 6" />
-                        <path d="M19 6l-1 14H6L5 6" />
-                        <path d="M9 6V3h6v3" />
-                      </svg>
-                    )}
+                  {deletingHabitId === habit.id ? (
+                    <S.DeleteSpinner />
+                  ) : (
+                    <svg
+                      width="14"
+                      height="14"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="2"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      aria-hidden="true"
+                    >
+                      <polyline points="3 6 5 6 21 6" />
+                      <path d="M19 6l-1 14H6L5 6" />
+                      <path d="M9 6V3h6v3" />
+                    </svg>
+                  )}
                 </S.DeleteHabitButton>
               )}
             </S.HabitInfo>
@@ -180,13 +184,13 @@ export const HabitsList: React.FC<HabitsListProps> = ({
                     disabled={pendingDayKey === `${habit.id}:${dayIndex}`}
                     onClick={() => handleDayClick(habit.id, dayIndex)}
                   >
-                      {pendingDayKey === `${habit.id}:${dayIndex}` ? (
-                        <S.SmallSpinner />
-                      ) : completed ? (
-                        "✓"
-                      ) : (
-                        dayLabel
-                      )}
+                    {pendingDayKey === `${habit.id}:${dayIndex}` ? (
+                      <S.SmallSpinner />
+                    ) : completed ? (
+                      "✓"
+                    ) : (
+                      dayLabel
+                    )}
                   </S.DayToggleButton>
                 </S.DayCell>
               );
@@ -214,32 +218,13 @@ export const HabitDeleteDialog: React.FC<HabitDeleteDialogProps> = ({
   if (!habit) return null;
 
   return (
-    <S.ConfirmBackdrop
-      role="presentation"
-      onMouseDown={(event) => {
-        if (event.target === event.currentTarget && !isDeleting) onCancel();
-      }}
-    >
-      <S.ConfirmDialog role="alertdialog" aria-modal="true" aria-labelledby="delete-habit-title">
-        <S.ConfirmTitle id="delete-habit-title">dot уточняет</S.ConfirmTitle>
-        <S.ConfirmText>Хотите удалить привычку «{habit.title}»?</S.ConfirmText>
-        <S.ConfirmActions>
-          <S.ConfirmCancelButton type="button" onClick={onCancel} disabled={isDeleting}>
-            Нет
-          </S.ConfirmCancelButton>
-          <S.ConfirmDeleteButton type="button" onClick={onConfirm} disabled={isDeleting}>
-            {isDeleting ? (
-              <>
-                <S.DeleteSpinner />
-                Удаление...
-              </>
-            ) : (
-              "Да"
-            )}
-          </S.ConfirmDeleteButton>
-        </S.ConfirmActions>
-      </S.ConfirmDialog>
-    </S.ConfirmBackdrop>
+    <DeleteDialog
+      kind="habit"
+      title={habit.title}
+      isDeleting={isDeleting}
+      onConfirm={onConfirm}
+      onCancel={onCancel}
+    />
   );
 };
 

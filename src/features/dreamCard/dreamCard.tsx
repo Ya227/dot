@@ -3,6 +3,7 @@ import React from "react";
 import { useNavigate } from "react-router-dom";
 
 import * as S from "./dreamCard.styles";
+import { features } from "../../brojs";
 import { DreamStatus } from "../../services/dreamsApi";
 
 export interface DreamCardProps {
@@ -54,7 +55,17 @@ export const DreamCard: React.FC<DreamCardProps> = ({
       </S.ImageWrapper>
 
       <S.CardContent>
-        <S.Title>{title}</S.Title>
+        <S.Title>
+          <S.OpenDream
+            type="button"
+            onClick={(event) => {
+              event.stopPropagation();
+              handleCardClick();
+            }}
+          >
+            {title}
+          </S.OpenDream>
+        </S.Title>
 
         <S.ProgressSection>
           <S.ProgressHeader>
@@ -94,15 +105,17 @@ export const DreamCard: React.FC<DreamCardProps> = ({
             >
               Редактировать
             </S.EditButton>
-            <S.ChatButton
-              type="button"
-              onClick={(event) => {
-                event.stopPropagation();
-                onContinueChat?.();
-              }}
-            >
-              Продолжить чат
-            </S.ChatButton>
+            {features.chat && (
+              <S.ChatButton
+                type="button"
+                onClick={(event) => {
+                  event.stopPropagation();
+                  onContinueChat?.();
+                }}
+              >
+                Продолжить чат
+              </S.ChatButton>
+            )}
             <S.DeleteButton
               type="button"
               disabled={isDeleting}

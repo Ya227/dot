@@ -1,3 +1,5 @@
+import { PoolClient } from "pg";
+
 import pool from "./database";
 
 export interface IHabit {
@@ -8,6 +10,7 @@ export interface IHabit {
   description: string | null;
   frequency: string;
   is_active: boolean;
+  is_ai_generated: boolean;
   created_at: Date;
   updated_at: Date;
 }
@@ -17,6 +20,25 @@ export type HabitUpdate = Partial<
 >;
 
 export class HabitModel {
+  static async insertPlanHabits(
+    client: PoolClient,
+    userId: string,
+    dreamId: string,
+    titles: string[],
+  ) {
+    await client.query(
+      `INSERT INTO habits (user_id, dream_id, title, frequency, is_ai_generated)
+       SELECT $1, $2, proposed.title, 'daily', TRUE
+       FROM unnest($3::text[]) AS proposed(title)
+       WHERE NOT EXISTS (
+         SELECT 1 FROM habits
+         WHERE user_id = $1 AND dream_id = $2
+           AND lower(trim(title)) = lower(proposed.title)
+       )`,
+      [userId, dreamId, titles],
+    );
+  }
+
   static async create(
     userId: string,
     title: string,

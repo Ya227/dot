@@ -10,6 +10,10 @@ export class AuthSessionModel {
     );
   }
 
+  static async revoke(tokenHash: string): Promise<void> {
+    await pool.query("DELETE FROM auth_sessions WHERE refresh_token_hash = $1", [tokenHash]);
+  }
+
   static async rotate(
     currentTokenHash: string,
     nextTokenHash: string,

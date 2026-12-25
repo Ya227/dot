@@ -1,5 +1,6 @@
 import React, { useRef, useState } from "react";
 
+import { logAboutDreamError } from "./aboutDreamLogger";
 import * as S from "./planDream.styles";
 import CustomCalendar from "../../components/customCalendar/customCalendar";
 import {
@@ -18,6 +19,15 @@ interface PlanFormModalProps {
   onClose: () => void;
 }
 
+const stageError = (stage: PlanDraftStage) => {
+  if (!stage.title.trim()) return "Название этапа не может быть пустым.";
+  if (!stage.tasks.length) return "Добавьте в этап хотя бы одну задачу.";
+  if (stage.tasks.some((task) => !task.title.trim())) {
+    return "Название задачи не может быть пустым. Заполните его или удалите задачу кнопкой ×.";
+  }
+  return null;
+};
+
 export const PlanFormModal: React.FC<PlanFormModalProps> = ({
   title,
   submitLabel,
@@ -31,30 +41,56 @@ export const PlanFormModal: React.FC<PlanFormModalProps> = ({
   const [error, setError] = useState<string | null>(null);
   const [savePlan, { isLoading: saving }] = useSaveManualPlanMutation();
   const submitting = useRef(false);
+  const modal = useRef<HTMLDivElement>(null);
+  const [showErrors, setShowErrors] = useState(false);
+
+  const errors = stages.map(stageError);
+
+  const removeStage = (index: number) => {
+    const stage = stages[index];
+    if (
+      (stage.id || stage.tasks.some((task) => task.title.trim() || task.deadline)) &&
+      !window.confirm("Удалить этап вместе со всеми его задачами?")
+    ) {
+      return;
+    }
+    setStages((current) => current.filter((_, position) => position !== index));
+  };
 
   const submit = async () => {
     if (submitting.current) return;
-    const validStages = stages
-      .map((stage) => ({
-        ...stage,
-        title: stage.title.trim(),
-        tasks: stage.tasks
-          .filter((task) => task.title.trim())
-          .map((task) => ({ ...task, title: task.title.trim() })),
-      }))
-      .filter((stage) => stage.title && (originalVersions.length > 0 || stage.tasks.length > 0));
-
-    if (!originalVersions.length && !validStages.length) {
-      setError("Добавьте хотя бы одну задачу в план.");
+    setError(null);
+    setShowErrors(true);
+    if (!stages.length) {
+      setError("Добавьте хотя бы один этап в план.");
+      return;
+    }
+    if (errors.some(Boolean)) {
+      modal.current?.querySelector<HTMLInputElement>("input[data-empty='true']")?.focus();
       return;
     }
 
+    const validStages = stages.map((stage) => ({
+      ...stage,
+      title: stage.title.trim(),
+      tasks: stage.tasks.map((task) => ({ ...task, title: task.title.trim() })),
+    }));
+
     submitting.current = true;
-    setError(null);
     try {
       await savePlan({ dreamId, stages: validStages, baseline: originalVersions }).unwrap();
       onClose();
     } catch (error) {
+      logAboutDreamError(
+        "PlanForm",
+        "Не удалось сохранить план",
+        {
+          dreamId,
+          stageCount: validStages.length,
+          taskCount: validStages.reduce((count, stage) => count + stage.tasks.length, 0),
+        },
+        error,
+      );
       setError(getApiErrorMessage(error, "Не удалось сохранить план. Попробуйте ещё раз."));
     } finally {
       submitting.current = false;
@@ -95,17 +131,32 @@ export const PlanFormModal: React.FC<PlanFormModalProps> = ({
         if (!submitting.current && event.target === event.currentTarget) onClose();
       }}
     >
-      <S.Modal>
+      <S.Modal ref={modal} role="dialog" aria-modal="true" aria-label={title}>
         <S.ModalTitle>{title}</S.ModalTitle>
         {stages.map((stage, stageIndex) => (
           <S.DraftStage key={stage.id || stageIndex}>
             <S.DraftStageHeader>
               <S.DraftStageNumber>Этап {stageIndex + 1}</S.DraftStageNumber>
+              {stages.length > 1 && (
+                <S.DraftRemoveButton
+                  type="button"
+                  disabled={saving}
+                  title="Удалить этап"
+                  aria-label={`Удалить этап ${stageIndex + 1}`}
+                  onClick={() => removeStage(stageIndex)}
+                >
+                  ×
+                </S.DraftRemoveButton>
+              )}
             </S.DraftStageHeader>
 
             <S.DraftStageTitleInput
+              aria-label={`Название этапа ${stageIndex + 1}`}
               disabled={saving}
               value={stage.title}
+              maxLength={255}
+              data-empty={!stage.title.trim() || !stage.tasks.length}
+              aria-invalid={showErrors && !stage.title.trim()}
               onChange={(event) => updateStageTitle(stageIndex, event.target.value)}
               placeholder={`Название этапа ${stageIndex + 1}`}
             />
@@ -113,8 +164,12 @@ export const PlanFormModal: React.FC<PlanFormModalProps> = ({
             {stage.tasks.map((task, taskIndex) => (
               <S.DraftRow key={task.id || taskIndex}>
                 <S.DraftInput
+                  aria-label={`Задача ${taskIndex + 1} этапа ${stageIndex + 1}`}
                   disabled={saving}
                   value={task.title}
+                  maxLength={255}
+                  data-empty={!task.title.trim()}
+                  aria-invalid={showErrors && !task.title.trim()}
                   onChange={(event) =>
                     updateTask(stageIndex, taskIndex, "title", event.target.value)
                   }
@@ -141,11 +196,18 @@ export const PlanFormModal: React.FC<PlanFormModalProps> = ({
                     )
                   }
                   title="Удалить пункт"
+                  aria-label={`Удалить задачу ${taskIndex + 1} этапа ${stageIndex + 1}`}
                 >
                   ×
                 </S.DraftRemoveButton>
               </S.DraftRow>
             ))}
+
+            {showErrors && errors[stageIndex] && (
+              <S.TaskError role="alert">
+                Этап {stageIndex + 1}. {errors[stageIndex]}
+              </S.TaskError>
+            )}
 
             <S.DraftButton
               type="button"

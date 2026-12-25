@@ -12,7 +12,7 @@ export interface IDream {
   title: string;
   description: string | null;
   image_url: string | null;
-  target_date: Date | null;
+  target_date: string | null;
   is_ai_generated: boolean;
   dream_status: string;
   plan_status: string;
@@ -22,30 +22,27 @@ export interface IDream {
 }
 
 export type DreamUpdate = Partial<
-  Pick<
-    IDream,
-    | "title"
-    | "description"
-    | "image_url"
-    | "target_date"
-    | "dream_status"
-    | "plan_status"
-    | "progress"
-  >
+  Pick<IDream, "title" | "description" | "image_url" | "target_date" | "dream_status" | "progress">
 >;
+
+// A deadline is a calendar date. Keep pg from converting it to local midnight.
+const dreamColumns = `
+  id, user_id, title, description, image_url, to_char(target_date, 'YYYY-MM-DD') AS target_date,
+  is_ai_generated, dream_status, plan_status, progress, dream_board_saved, created_at, updated_at
+`;
 
 export class DreamModel {
   static async create(
     userId: string,
     title: string,
     description?: string,
-    targetDate?: Date,
+    targetDate?: string,
     imageUrl?: string,
   ): Promise<IDream> {
     const query = `
       INSERT INTO dreams (user_id, title, description, target_date, image_url, dream_status)
       VALUES ($1, $2, $3, $4, $5, 'not_started')
-      RETURNING *;
+      RETURNING ${dreamColumns};
     `;
     const result = await pool.query(query, [
       userId,
@@ -59,7 +56,7 @@ export class DreamModel {
 
   static async findByUserId(userId: string): Promise<IDream[]> {
     const query = `
-      SELECT * FROM dreams 
+      SELECT ${dreamColumns} FROM dreams
       WHERE user_id = $1 
       ORDER BY created_at DESC;
     `;
@@ -67,18 +64,9 @@ export class DreamModel {
     return result.rows;
   }
 
-  static async findById(id: string): Promise<IDream | undefined> {
-    const query = `
-      SELECT * FROM dreams 
-      WHERE id = $1;
-    `;
-    const result = await pool.query(query, [id]);
-    return result.rows[0];
-  }
-
   static async findByIdForUser(id: string, userId: string): Promise<IDream | undefined> {
     const query = `
-      SELECT * FROM dreams
+      SELECT ${dreamColumns} FROM dreams
       WHERE id = $1 AND user_id = $2;
     `;
     const result = await pool.query(query, [id, userId]);
@@ -90,7 +78,7 @@ export class DreamModel {
     userId: string,
   ): Promise<DreamWithPlan | undefined> {
     const query = `
-      SELECT d.*,
+      SELECT ${dreamColumns},
         COALESCE((
           SELECT jsonb_agg(
             to_jsonb(ps) || jsonb_build_object(
@@ -113,16 +101,6 @@ export class DreamModel {
     return result.rows[0];
   }
 
-  static async updateProgress(id: string, progress: number): Promise<void> {
-    const query = `
-      UPDATE dreams
-      SET progress = $1,
-      updated_at = CURRENT_TIMESTAMP
-      WHERE id = $2;
-    `;
-    await pool.query(query, [progress, id]);
-  }
-
   static async updateById(
     id: string,
     userId: string,
@@ -134,7 +112,6 @@ export class DreamModel {
       "image_url",
       "target_date",
       "dream_status",
-      "plan_status",
       "progress",
     ] as const;
     const values: unknown[] = [];
@@ -155,7 +132,7 @@ export class DreamModel {
       UPDATE dreams
       SET ${setters.join(", ")}, updated_at = CURRENT_TIMESTAMP
       WHERE id = $${values.length - 1} AND user_id = $${values.length}
-      RETURNING *;
+      RETURNING ${dreamColumns};
     `;
     const result = await pool.query(query, values);
     return result.rows[0];

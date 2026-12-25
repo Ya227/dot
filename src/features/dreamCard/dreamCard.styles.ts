@@ -1,11 +1,6 @@
-import { keyframes } from "@emotion/react";
 import styled from "@emotion/styled";
 
-const spin = keyframes`
-  to {
-    transform: rotate(360deg);
-  }
-`;
+export { DeleteSpinner } from "../../components/styles/spinners.styles";
 
 export const CardContainer = styled.article`
   background: var(--page);
@@ -61,6 +56,20 @@ export const CardContent = styled.div`
   display: flex;
   flex-direction: column;
   flex: 1;
+`;
+
+export const OpenDream = styled.button`
+  font: inherit;
+  color: inherit;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  text-align: left;
+  overflow-wrap: anywhere;
+  &:focus-visible {
+    outline: 2px solid var(--purple);
+    outline-offset: 3px;
+  }
 `;
 
 export const Title = styled.h3`
@@ -186,13 +195,4 @@ export const DeleteButton = styled(EditButton)`
     cursor: wait;
     opacity: 0.75;
   }
-`;
-
-export const DeleteSpinner = styled.span`
-  width: 14px;
-  height: 14px;
-  border: 2px solid #d1d5db;
-  border-top-color: #6b7280;
-  border-radius: 50%;
-  animation: ${spin} 0.7s linear infinite;
 `;

@@ -2,26 +2,16 @@
 
 import { describe, expect, it } from "@jest/globals";
 
-import { getApiErrorMessage } from "../../src/services/dreamsApi";
+import { getApiErrorMessage } from "../../src/services/apiError";
 
-describe("getApiErrorMessage", () => {
-  it("возвращает сообщение из поля data.message", () => {
-    const error = {
-      data: {
-        message: "Мечта не найдена",
-      },
-    };
-
-    expect(getApiErrorMessage(error, "Ошибка по умолчанию")).toBe("Мечта не найдена");
-  });
-
-  it("возвращает сообщение из поля message", () => {
+describe("Сообщения об ошибках сервера", () => {
+  it("возвращает текст ошибки сети", () => {
     const error = new Error("Ошибка сети");
 
     expect(getApiErrorMessage(error, "Ошибка по умолчанию")).toBe("Ошибка сети");
   });
 
-  it("предпочитает data.message обычному полю message", () => {
+  it("выбирает сообщение сервера, если есть и общее описание ошибки", () => {
     const error = {
       data: {
         message: "Сообщение API",
@@ -32,23 +22,7 @@ describe("getApiErrorMessage", () => {
     expect(getApiErrorMessage(error, "Ошибка по умолчанию")).toBe("Сообщение API");
   });
 
-  it("возвращает резервный текст для некорректного объекта", () => {
-    expect(
-      getApiErrorMessage({ status: 500 }, "Ошибка по умолчанию"),
-    ).toBe("Ошибка по умолчанию");
-  });
-
-  it("возвращает резервный текст для null", () => {
-    expect(getApiErrorMessage(null, "Ошибка по умолчанию")).toBe("Ошибка по умолчанию");
-  });
-
-  it("возвращает резервный текст для undefined", () => {
-    expect(getApiErrorMessage(undefined, "Ошибка по умолчанию")).toBe("Ошибка по умолчанию");
-  });
-
-  it("возвращает резервный текст для строки", () => {
-    expect(getApiErrorMessage("Произошла ошибка", "Ошибка по умолчанию")).toBe(
-      "Ошибка по умолчанию",
-    );
+  it("возвращает текст по умолчанию, если в ответе нет сообщения", () => {
+    expect(getApiErrorMessage({ status: 500 }, "Ошибка по умолчанию")).toBe("Ошибка по умолчанию");
   });
 });

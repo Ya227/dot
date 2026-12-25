@@ -4,7 +4,7 @@ export const ChatSection = styled.section<{ $visible: boolean }>`
   display: ${(props) => (props.$visible ? "flex" : "none")};
   flex-direction: column;
   width: 100%;
-  max-width: 900px;
+  max-width: 800px;
   height: clamp(320px, calc(100dvh - 240px), 680px);
   margin: 0 auto;
   overflow: hidden;
@@ -173,7 +173,8 @@ export const MarkdownBody = styled.div`
     text-align: left;
   }
 
-  > :first-child {
+  /* Убираем отступ только у первого блока сообщения, пропуская теги стилей. */
+  > :first-of-type:not(:not(style) ~ *) {
     margin-top: 0;
   }
   > :last-child {

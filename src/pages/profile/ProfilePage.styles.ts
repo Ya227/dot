@@ -67,6 +67,12 @@ export const AvatarWrapper = styled.div`
   height: 120px;
   margin: 0 auto 24px;
 
+  img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    border-radius: 50%;
+  }
   .avatar {
     width: 100%;
     height: 100%;
@@ -93,7 +99,8 @@ export const AvatarWrapper = styled.div`
     align-items: center;
     justify-content: center;
     color: white;
-    border: 3px solid white;
+    padding: 0;
+    border: none;
     cursor: pointer;
   }
 `;
@@ -296,84 +303,27 @@ export const PasswordInputWrapper = styled.div`
   }
 `;
 
-export const NotificationRow = styled.div`
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding: 20px 0;
-  border-bottom: 1px solid #f3f4f6;
+export const LogoutButton = styled.button`
+  display: block;
+  margin: 24px auto 0;
+  padding: 12px 24px;
+  border: 1px solid #efb5b5;
+  border-radius: 10px;
+  background: white;
+  color: #b42318;
+  font: inherit;
+  font-size: 15px;
+  font-weight: 600;
+  cursor: pointer;
 
-  &:last-child {
-    border-bottom: none;
-    padding-bottom: 0;
+  &:hover {
+    background: #fff1f0;
   }
 
-  h4 {
-    font-size: 15px;
-    font-weight: 600;
-    color: var(--ink);
-    margin-bottom: 6px;
+  &:disabled {
+    opacity: 0.65;
+    cursor: wait;
   }
-
-  p {
-    font-size: 13px;
-    color: var(--body);
-  }
-`;
-
-// Toggle
-export const ToggleSwitch = styled.label`
-  position: relative;
-  display: inline-block;
-  width: 48px;
-  height: 26px;
-  flex-shrink: 0;
-
-  input {
-    opacity: 0;
-    width: 0;
-    height: 0;
-
-    &:checked + span {
-      background-color: var(--purple);
-    }
-
-    &:checked + span:before {
-      transform: translateX(22px);
-    }
-  }
-
-  span {
-    position: absolute;
-    cursor: pointer;
-    top: 0;
-    left: 0;
-    right: 0;
-    bottom: 0;
-    background-color: #e5e7eb;
-    transition: 0.4s;
-    border-radius: 34px;
-
-    &:before {
-      position: absolute;
-      content: "";
-      height: 20px;
-      width: 20px;
-      left: 3px;
-      bottom: 3px;
-      background-color: white;
-      transition: 0.4s;
-      border-radius: 50%;
-      box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
-    }
-  }
-`;
-
-export const Footer = styled.div`
-  padding: 24px 32px;
-  display: flex;
-  justify-content: flex-end;
-  background: #fafafa;
 `;
 
 export const SaveButton = styled.button`
@@ -391,4 +341,29 @@ export const SaveButton = styled.button`
   &:hover {
     background: var(--purple-dark);
   }
+`;
+
+export const Actions = styled.div`
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: center;
+`;
+
+export const CancelButton = styled.button`
+  background: none;
+  border: none;
+  color: var(--purple);
+  font-weight: 600;
+  cursor: pointer;
+  padding: 8px 4px;
+  font-size: 14px;
+  &:hover {
+    color: var(--violet);
+  }
+`;
+
+export const FieldError = styled.span`
+  color: #b42318;
+  font-size: 13px;
 `;

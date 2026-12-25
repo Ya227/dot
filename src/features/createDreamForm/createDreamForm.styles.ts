@@ -1,16 +1,8 @@
-import { keyframes } from "@emotion/react";
 import styled from "@emotion/styled";
 
-const fadeIn = keyframes`
-  from {
-    opacity: 0;
-    transform: translateY(12px) scale(0.98);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0) scale(1);
-  }
-`;
+import { fadeIn } from "../../components/styles/fields.styles";
+
+export { FormGroup } from "../../components/styles/fields.styles";
 
 export const FormContainer = styled.div`
   background: linear-gradient(135deg, #5b21b6 0%, #7749c1 100%);
@@ -51,12 +43,6 @@ export const StyledForm = styled.form`
   display: flex;
   flex-direction: column;
   gap: 20px;
-`;
-
-export const FormGroup = styled.div`
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
 `;
 
 export const Label = styled.label`
@@ -100,7 +86,6 @@ export const Input = styled.input<{ hasError?: boolean }>`
     box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.15);
   }
 `;
-
 
 export const TextArea = styled.textarea<{ hasError?: boolean }>`
   width: 100%;

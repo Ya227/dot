@@ -1,6 +1,8 @@
 import React, { useEffect, useRef, useState } from "react";
 
+import { logAboutDreamError } from "./aboutDreamLogger";
 import * as S from "./planDream.styles";
+import { AiBadge } from "../../components/aiBadge";
 import { getApiErrorMessage, PlanStage, useUpdateTaskMutation } from "../../services/dreamsApi";
 
 interface PlanDreamProps {
@@ -63,6 +65,12 @@ export const PlanDream: React.FC<PlanDreamProps> = ({
     try {
       await updateTask({ id: taskId, dreamId, is_completed: isCompleted }).unwrap();
     } catch (error) {
+      logAboutDreamError(
+        "Plan",
+        "Не удалось обновить статус задачи",
+        { dreamId, taskId, requestedCompleted: isCompleted },
+        error,
+      );
       setStages((current) =>
         current.map((item) =>
           item.id === stage.id
@@ -80,7 +88,6 @@ export const PlanDream: React.FC<PlanDreamProps> = ({
       pendingTaskIdRef.current = null;
       setPendingTaskId(null);
     }
-
   };
 
   const formatDeadline = (deadline: string | null) => {
@@ -173,7 +180,7 @@ export const PlanDream: React.FC<PlanDreamProps> = ({
                         />
                         <S.TaskTitle $completed={task.is_completed}>
                           {task.title}
-                          {task.is_ai_generated && <S.TaskAiBadge>ИИ</S.TaskAiBadge>}
+                          {task.is_ai_generated && <AiBadge>ИИ</AiBadge>}
                         </S.TaskTitle>
                         <S.TaskDeadline>{formatDeadline(task.deadline)}</S.TaskDeadline>
                       </S.TaskRow>

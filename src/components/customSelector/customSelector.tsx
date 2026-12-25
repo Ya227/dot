@@ -54,8 +54,9 @@ export const CustomSelector: React.FC<CustomSelectorProps> = ({
   };
 
   return (
-    <S.SelectorRoot ref={rootRef} id={id}>
+    <S.SelectorRoot ref={rootRef}>
       <S.SelectorButton
+        id={id}
         type="button"
         $hasError={hasError}
         disabled={disabled}

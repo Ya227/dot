@@ -18,6 +18,7 @@ interface ConversationMessage {
   role: "user" | "assistant";
   text: string;
   plan?: PlanDraftStage[];
+  habits?: string[];
   proposalId?: string;
 }
 
@@ -61,8 +62,13 @@ function functionDefinition(
 
 export const dreamTools: GigaChatFunction[] = [
   functionDefinition(
+    "create_habits",
+    "Предложить новые ежедневные привычки для мечты независимо от наличия плана. Используй по просьбе добавить или подобрать привычки.",
+    "instruction",
+  ),
+  functionDefinition(
     "create_plan",
-    "Создать предварительный план мечты, если пользователь явно просит составить план и у мечты еще нет плана или черновика.",
+    "Создать предварительный план мечты с ежедневными привычками, если пользователь явно просит составить план и у мечты еще нет плана или черновика.",
     "instruction",
   ),
   functionDefinition(
@@ -127,6 +133,9 @@ function createMessages(context: AgentContext, hasDraft: boolean): GigaChatMessa
     progress: dream.progress,
     has_saved_plan: dream.stages.length > 0,
     has_draft: hasDraft,
+    has_draft_habits: context.history.some(
+      (message) => message.proposalId && message.plan?.length && message.habits?.length,
+    ),
   };
   return [
     {
@@ -134,6 +143,7 @@ function createMessages(context: AgentContext, hasDraft: boolean): GigaChatMessa
       content: [
         "Ты — Dot, русскоязычный помощник по личным целям. Отвечай на вопросы о мечте, объясняй, советуй и задавай уточняющие вопросы.",
         "Учитывай предыдущие сообщения. Обычный вопрос, приветствие или просьба об объяснении не требует создания или обновления плана.",
+        "Для просьбы добавить или подобрать привычки используй create_habits. Не превращай привычки в этапы или задачи. Сохранённые привычки может изменить только пользователь в разделе «Привычки». Через update_plan можно менять только привычки черновика плана.",
         "Вызывай create_plan только по явной просьбе создать план, update_plan — по явной просьбе изменить план. Если пользователь отвечает на приглашение составить план конкретными пожеланиями, это тоже просьба о плане. Для вопроса о текущих задачах используй get_plan.",
         "Для поиска конкретных материалов, статей и товаров используй search_resources или search_products. Опирайся на их реальные результаты; если получены только страницы поиска, сообщи об этом. Не придумывай ссылки, цены или наличие. Ссылки из инструментов приложение добавит отдельно, поэтому не дублируй их в ответе.",
         "Черновики сохраняются в основной план только через кнопку подтверждения. Не утверждай, что план сохранён, пока пользователь не подтвердил его.",
@@ -151,13 +161,24 @@ function createMessages(context: AgentContext, hasDraft: boolean): GigaChatMessa
   ];
 }
 
+function requestsNewHabits(instruction: string) {
+  const text = instruction.toLowerCase();
+  return (
+    /привыч(?:к|ек)/u.test(text) &&
+    /(?:сдела|добав|созда|предлож|подбер|подбир|подобр|придум|состав|сгенерир|сформир)/u.test(text) &&
+    !/(?:план|этап|задач|(?:^|\s)не\s|удал|замен|измен)/u.test(text)
+  );
+}
+
 export function createDreamAgentGraph(
   context: AgentContext,
   provider: Pick<GigaChatPlanProvider, "chat"> = new GigaChatPlanProvider(getGigaChatConfig()),
   prepareDraft?: (instruction: string) => Promise<Proposal>,
 ) {
   const { dream, userId, history } = context;
-  const activeDraft = history.find((message) => message.proposalId);
+  const activeDraft = history.find(
+    (message) => message.proposalId && !(message.habits?.length && !message.plan?.length),
+  );
   const preparePlan =
     prepareDraft ??
     ((details: string) =>
@@ -178,6 +199,14 @@ export function createDreamAgentGraph(
     }))
     .addNode("model", async (state) => {
       try {
+        if (state.toolCalls === 0 && requestsNewHabits(state.instruction)) {
+          const request: GigaChatMessage = {
+            role: "assistant",
+            content: "",
+            function_call: { name: "create_habits", arguments: { instruction: state.instruction } },
+          };
+          return { messages: [...state.messages, request] };
+        }
         const answer = await provider.chat(
           state.messages,
           dreamTools,
@@ -204,6 +233,17 @@ export function createDreamAgentGraph(
       let fallback = state.fallback;
       try {
         switch (call.name) {
+          case "create_habits": {
+            const details = argumentString(call.arguments, "instruction", 2000);
+            const proposal = await planAiService.suggestHabits(dream.id, userId, details);
+            return {
+              toolCalls,
+              reply: {
+                text: "Подобрал ежедневные привычки для вашей мечты. Посмотрите, подходят ли они вам.",
+                proposal,
+              },
+            };
+          }
           case "create_plan":
           case "update_plan": {
             const details = argumentString(call.arguments, "instruction", 2000);
@@ -227,7 +267,12 @@ export function createDreamAgentGraph(
                 completed: task.is_completed,
               })),
             }));
-            result = { progress: dream.progress, stages, draft: activeDraft?.plan ?? null };
+            result = {
+              progress: dream.progress,
+              stages,
+              draft: activeDraft?.plan ?? null,
+              draft_habits: activeDraft?.habits,
+            };
             const nextTask = stages.flatMap((stage) => stage.tasks).find((task) => !task.completed);
             fallback = stages.length
               ? `Прогресс мечты — ${dream.progress}%.${nextTask ? ` Следующая задача: ${nextTask.title}.` : " Все задачи выполнены."}`
@@ -252,7 +297,7 @@ export function createDreamAgentGraph(
             result = { error: "Неизвестный инструмент. Ответь на вопрос без его использования." };
         }
       } catch (error) {
-        if (call.name === "create_plan" || call.name === "update_plan") throw error;
+        if (["create_plan", "update_plan", "create_habits"].includes(call.name)) throw error;
         result = {
           error: error instanceof AppError ? error.message : "Инструмент временно недоступен",
         };

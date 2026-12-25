@@ -1,5 +1,7 @@
 import styled from "@emotion/styled";
 
+export { CoverImage as PhotoImage } from "../../components/styles/coverImage.styles";
+
 export type ShapeType = "rectangle" | "circle" | "triangle" | "star" | "pentagon" | "none";
 
 const palette = {
@@ -47,16 +49,17 @@ export const PageHeader = styled.header`
 `;
 
 export const Eyebrow = styled.div`
+  text-transform: uppercase;
+  color: var(--purple);
   margin-bottom: 6px;
-  color: ${palette.accent};
-  font-size: 14px;
-  font-weight: 800;
+  font-size: 0.75rem;
+  font-weight: 700;
   letter-spacing: 0.16em;
 `;
 
 export const PageTitle = styled.h1`
   margin: 0;
-  color: ${palette.ink};
+  color: var(--violet);
   font-size: clamp(26px, 2.6vw, 34px);
   line-height: 1.12;
   letter-spacing: -0.045em;
@@ -103,6 +106,39 @@ export const BoardHint = styled.p`
   font-size: 15px;
 `;
 
+export const ZoomControls = styled.div`
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+`;
+
+export const ZoomButton = styled.button`
+  width: 30px;
+  height: 30px;
+  display: grid;
+  place-items: center;
+  border: 1px solid ${palette.line};
+  border-radius: 8px;
+  background: ${palette.surface};
+  color: ${palette.ink};
+  font-size: 18px;
+  line-height: 1;
+  cursor: pointer;
+  &:disabled {
+    opacity: 0.45;
+    cursor: default;
+  }
+`;
+
+export const ZoomValue = styled.span`
+  min-width: 42px;
+  color: ${palette.muted};
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+`;
+
 export const BoardArea = styled.div`
   position: relative;
   flex: 1;
@@ -114,63 +150,18 @@ export const BoardArea = styled.div`
   background-size: 22px 22px;
 `;
 
-export const DraggableCard = styled.div<{
-  cardType: string;
-  bgColor?: string;
-  shape: ShapeType;
-}>`
+export const DraggableCard = styled.div`
   position: absolute;
   touch-action: none;
   box-sizing: border-box;
   display: flex;
   flex-direction: column;
-  padding: ${(p) => (p.shape === "none" ? "28px 14px 14px" : "38px 20px 20px")};
-  border: ${(p) =>
-    p.shape === "none" ? "1px dashed rgba(36, 40, 65, 0.18)" : "1px solid rgba(36, 40, 65, 0.07)"};
-  border-radius: ${(p) => (p.shape === "rectangle" || p.shape === "none" ? "12px" : "0")};
-  background: ${(p) => p.bgColor || (p.shape === "none" ? "transparent" : "#FFFFFF")};
-  box-shadow: ${(p) =>
-    p.shape === "rectangle"
-      ? "0 8px 24px rgba(35, 39, 65, 0.10), 0 2px 5px rgba(35, 39, 65, 0.04)"
-      : "none"};
+  padding: 0;
+  border: none;
+  border-radius: 12px;
+  background: transparent;
+  box-shadow: none;
   z-index: 2;
-  transition: box-shadow 0.18s ease;
-  &:hover {
-    box-shadow: ${(p) =>
-      p.shape === "rectangle"
-        ? "0 13px 32px rgba(35, 39, 65, 0.14), 0 3px 8px rgba(35, 39, 65, 0.05)"
-        : "none"};
-  }
-  &::before {
-    content: "";
-    position: absolute;
-    inset: 0;
-    z-index: -1;
-    background: ${(p) => p.bgColor || "#FFFFFF"};
-    clip-path: ${(p) => {
-      switch (p.shape) {
-        case "circle":
-          return "circle(50% at 50% 50%)";
-        case "triangle":
-          return "polygon(50% 0%, 0% 100%, 100% 100%)";
-        case "star":
-          return "polygon(50% 0%, 61% 35%, 98% 35%, 68% 57%, 79% 91%, 50% 70%, 21% 91%, 32% 57%, 2% 35%, 39% 35%)";
-        case "pentagon":
-          return "polygon(50% 0%, 100% 38%, 82% 100%, 18% 100%, 0% 38%)";
-        default:
-          return "none";
-      }
-    }};
-    display: ${(p) => (p.shape === "none" || p.shape === "rectangle" ? "none" : "block")};
-  }
-  ${(p) =>
-    p.shape !== "rectangle" && p.shape !== "none"
-      ? `
-    padding: 48px 34px 30px;
-    border: 0;
-    filter: drop-shadow(0 5px 8px rgba(35, 39, 65, 0.13));
-  `
-      : ""}
 `;
 
 export const CardActions = styled.div`
@@ -271,9 +262,54 @@ export const SideBtn = styled.button`
     background: ${palette.accentSoft};
     color: ${palette.accent};
   }
+  &:disabled {
+    opacity: 0.6;
+    cursor: default;
+  }
 `;
 
-export const SideUploadLabel = styled.label`
+export const SideSaveButton = styled.button`
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-top: 6px;
+  padding: 11px 12px;
+  border: 1px solid #b9dfc0;
+  border-radius: 10px;
+  background: #dff2e3;
+  color: #285d37;
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 700;
+  transition:
+    border-color 0.15s,
+    background 0.15s;
+  &:hover:not(:disabled) {
+    border-color: #9dcda7;
+    background: #d2ebd8;
+  }
+  &:disabled {
+    opacity: 0.6;
+    cursor: default;
+  }
+`;
+
+export const BoardStatus = styled.div<{ $success?: boolean }>`
+  color: ${(p) => (p.$success ? "#285d37" : "#a33d3d")};
+  font-size: 11px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+  button {
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: ${palette.accent};
+    text-decoration: underline;
+    cursor: pointer;
+  }
+`;
+
+export const SideUploadLabel = styled.label<{ $disabled?: boolean }>`
   display: flex;
   align-items: center;
   gap: 8px;
@@ -281,7 +317,8 @@ export const SideUploadLabel = styled.label`
   border: 1px solid ${palette.line};
   border-radius: 10px;
   background: ${palette.surface};
-  cursor: pointer;
+  cursor: ${(p) => (p.$disabled ? "default" : "pointer")};
+  opacity: ${(p) => (p.$disabled ? 0.6 : 1)};
   font-size: 13px;
   font-weight: 600;
   color: ${palette.ink};
@@ -373,13 +410,6 @@ export const PhotoContainer = styled.div<{ $bgColor: string }>`
   align-items: center;
   justify-content: center;
   background: ${(p) => p.$bgColor || "#EFEFEF"};
-`;
-
-export const PhotoImage = styled.img`
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  display: block;
 `;
 
 export const PhotoPlaceholder = styled.span`

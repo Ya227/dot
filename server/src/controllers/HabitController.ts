@@ -2,32 +2,7 @@ import { Response } from "express";
 
 import { AuthRequest } from "../middleware/auth";
 import { DreamModel, HabitCompletionModel, HabitModel } from "../models";
-
-const isValidCalendarDate = (value: unknown): value is string => {
-  if (typeof value !== "string") {
-    return false;
-  }
-  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
-  if (!match) {
-    return false;
-  }
-
-  const year = Number(match[1]);
-  const month = Number(match[2]);
-  const day = Number(match[3]);
-  if (year < 1 || month < 1 || month > 12) {
-    return false;
-  }
-
-  const isLeapYear = year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0);
-  const daysInMonth = [31, isLeapYear ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
-  return day >= 1 && day <= daysInMonth[month - 1];
-};
-
-const isValidUuid = (value: unknown): value is string =>
-  typeof value === "string" &&
-  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value);
-
+import { isValidCalendarDate, isValidUuid } from "../utils/validation";
 const getTimeZone = (value: unknown): string | undefined => {
   if (value === undefined) return "Europe/Moscow";
   if (typeof value !== "string" || !/^(UTC|[A-Za-z_]+\/[A-Za-z0-9_+\-/]+)$/.test(value)) {
