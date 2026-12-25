@@ -11,6 +11,7 @@
     "build:prod": "npm run clean && brojs build",
     "clean": "rimraf dist",
     "compile": "brojs compile",
+    "typecheck:tests": "tsc --project tsconfig.tests.json --noEmit",
     "prom": "npm run compile && brojs prom-server --port=8099",
     "lint": "eslint ."
   },

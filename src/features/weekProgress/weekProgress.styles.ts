@@ -1,5 +1,7 @@
 import styled from "@emotion/styled";
 
+import { mobileCard, MobileButton } from "../../components/styles/mobileStats.styles";
+
 export const WeekContainer = styled.div`
   background: var(--page);
   border: 1px solid var(--border);
@@ -18,76 +20,22 @@ export const WeekContainer = styled.div`
 `;
 
 export const MobileWeekCard = styled(WeekContainer)`
-  display: none;
-
-  @media (max-width: 700px) {
-    display: flex;
-  }
+  ${mobileCard}
 `;
 
-export const MobileWeekButton = styled.button`
-  display: none;
-
+export const MobileWeekButton = styled(MobileButton)`
   @media (max-width: 700px) {
-    position: fixed;
-    right: 18px;
     bottom: 84px;
-    z-index: 900;
-    width: 52px;
-    height: 52px;
-    padding: 0;
     border: 1px solid var(--border);
-    border-radius: 17px;
     background: var(--page);
     color: var(--violet);
     box-shadow: 0 6px 20px rgba(91, 33, 182, 0.18);
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    cursor: pointer;
   }
 
   svg {
     width: 23px;
     height: 23px;
   }
-`;
-
-export const MobileWeekBackdrop = styled.div`
-  display: none;
-
-  @media (max-width: 700px) {
-    position: fixed;
-    inset: 0;
-    z-index: 1200;
-    padding: 24px;
-    background: rgba(17, 24, 39, 0.48);
-    backdrop-filter: blur(2px);
-    align-items: center;
-    justify-content: center;
-    display: flex;
-  }
-`;
-
-export const MobileWeekDialog = styled.div`
-  width: min(360px, 100%);
-  position: relative;
-`;
-
-export const MobileWeekClose = styled.button`
-  position: absolute;
-  top: 8px;
-  right: 8px;
-  z-index: 1;
-  width: 32px;
-  height: 32px;
-  border: none;
-  border-radius: 9px;
-  background: rgba(255, 255, 255, 0.9);
-  color: var(--muted);
-  font-size: 22px;
-  line-height: 1;
-  cursor: pointer;
 `;
 
 export const HeaderRow = styled.div`
@@ -188,9 +136,4 @@ export const StepsTitle = styled.div`
     height: 16px;
     stroke: var(--success);
   }
-`;
-
-export const StepsSubtitle = styled.span`
-  font-size: 12px;
-  color: var(--success);
 `;

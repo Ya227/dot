@@ -28,9 +28,10 @@ const readId = (value: unknown): string => {
   return value.toLowerCase();
 };
 
-const readTitle = (value: unknown): string => {
+const readTitle = (value: unknown, field: string): string => {
   const title = typeof value === "string" ? value.trim() : "";
-  if (!title || title.length > 255 || title.includes("\0")) throw invalidPlan();
+  if (!title) throw new AppError(`${field} не может быть пустым.`, 400);
+  if (title.length > 255 || title.includes("\0")) throw invalidPlan();
   return title;
 };
 
@@ -68,25 +69,26 @@ const readPlan = (body: unknown) => {
     return id;
   };
 
-  const draft = stages.map((value: unknown) => {
+  if (!stages.length) throw new AppError("Добавьте хотя бы один этап в план.", 400);
+  const draft = stages.map((value: unknown, index: number) => {
     const stage = readRecord(value);
-    if (!Array.isArray(stage.tasks)) throw invalidPlan();
+    const title = readTitle(stage.title, `Этап ${index + 1}. Название этапа`);
+    if (!Array.isArray(stage.tasks) || !stage.tasks.length) {
+      throw new AppError(`Добавьте хотя бы одну задачу в этап ${index + 1}.`, 400);
+    }
     return {
       id: readExistingId(stage.id),
-      title: readTitle(stage.title),
+      title,
       tasks: stage.tasks.map((value: unknown) => {
         const task = readRecord(value);
         return {
           id: readExistingId(task.id),
-          title: readTitle(task.title),
+          title: readTitle(task.title, `Этап ${index + 1}. Название задачи`),
           deadline: readDeadline(task.deadline),
         };
       }),
     };
   });
-  if (versions.size === 0 && !draft.some((stage) => stage.tasks.length > 0)) {
-    throw new AppError("Добавьте хотя бы одну задачу в план.", 400);
-  }
   return { draft, versions };
 };
 

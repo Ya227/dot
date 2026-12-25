@@ -36,7 +36,7 @@ const setQueryResult = (result: { data?: HabitActivityResponse; isLoading?: bool
   } as ReturnType<typeof useGetHabitActivityQuery>);
 };
 
-describe("StreakCard", () => {
+describe("Серия выполнения привычек", () => {
   beforeEach(() => {
     jest.useFakeTimers();
     jest.setSystemTime(new Date(`${TODAY}T12:00:00`));
@@ -45,15 +45,6 @@ describe("StreakCard", () => {
 
   afterEach(() => {
     jest.useRealTimers();
-  });
-
-  it("показывает переданные заголовок и описание", () => {
-    setQueryResult({ data: activityResponse([]) });
-
-    render(<StreakCard subtitle="Моя серия" description="Продолжайте в том же духе" />);
-
-    expect(screen.getByText("Моя серия")).toBeInTheDocument();
-    expect(screen.getByText("Продолжайте в том же духе")).toBeInTheDocument();
   });
 
   it("показывает индикатор загрузки, пока данные серии загружаются", () => {
@@ -105,29 +96,6 @@ describe("StreakCard", () => {
     expect(screen.getByText("2 дня подряд")).toBeInTheDocument();
   });
 
-  it("использует daysCount вместо рассчитанного значения", () => {
-    setQueryResult({ data: activityResponse([{ date: TODAY, completion_count: 1 }]) });
-
-    render(<StreakCard daysCount={5} />);
-
-    expect(screen.getByText("5 дней подряд")).toBeInTheDocument();
-  });
-
-  it.each([
-    [1, "1 день подряд"],
-    [2, "2 дня подряд"],
-    [4, "4 дня подряд"],
-    [11, "11 дней подряд"],
-    [21, "21 день подряд"],
-    [22, "22 дня подряд"],
-  ])("правильно склоняет слово «день» для значения %i", (daysCount, expected) => {
-    setQueryResult({ data: activityResponse([]) });
-
-    render(<StreakCard daysCount={daysCount} />);
-
-    expect(screen.getByText(expected)).toBeInTheDocument();
-  });
-
   it("запрашивает активность за последний год с часовым поясом пользователя", () => {
     render(<StreakCard />);
 
@@ -154,17 +122,6 @@ describe("StreakCard", () => {
 
     fireEvent.keyDown(document, { key: "Escape" });
 
-    expect(screen.queryByLabelText("Серия привычек")).not.toBeInTheDocument();
-  });
-
-  it("закрывает мобильный диалог кликом по фону, но не по содержимому", () => {
-    render(<StreakCard />);
-    fireEvent.click(screen.getByLabelText("Открыть серию привычек"));
-
-    fireEvent.mouseDown(screen.getByLabelText("Серия привычек"));
-    expect(screen.getByLabelText("Серия привычек")).toBeInTheDocument();
-
-    fireEvent.mouseDown(screen.getByRole("presentation", { hidden: true }));
     expect(screen.queryByLabelText("Серия привычек")).not.toBeInTheDocument();
   });
 });

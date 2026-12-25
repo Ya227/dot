@@ -77,7 +77,9 @@ export const HeroImage = styled.img`
     0 30px 70px rgba(91, 33, 182, 0.14),
     0 10px 25px rgba(0, 0, 0, 0.06);
 
-  transition: transform 0.35s ease, box-shadow 0.35s ease;
+  transition:
+    transform 0.35s ease,
+    box-shadow 0.35s ease;
 
   &:hover {
     transform: translateY(-7px);
@@ -109,7 +111,7 @@ export const HeroCopy = styled.div`
     font-size: 18px;
     line-height: 1.6;
     margin-bottom: 32px;
-    max-width: 520px;
+    max-width: 600px;
     margin-inline: auto;
     color: var(--body);
   }
@@ -135,7 +137,7 @@ export const Eyebrow = styled.div`
 export const HeroActions = styled.div`
   align-items: center;
   display: flex;
-  gap: 20px;
+  gap: 30px;
   margin-bottom: 40px;
   justify-content: center;
 
@@ -238,7 +240,7 @@ export const SectionHeading = styled.div`
 export const FeaturesGrid = styled.div`
   display: grid;
   gap: 24px;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 290px), 1fr));
 
   @media (max-width: 960px) {
     grid-template-columns: 1fr;

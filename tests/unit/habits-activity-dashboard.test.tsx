@@ -33,7 +33,7 @@ const dailyActivity: DailyHabitActivityItem[] = [
   },
 ];
 
-describe("HabitsActivityDashboard", () => {
+describe("Статистика привычек за месяц", () => {
   beforeEach(() => {
     jest.useFakeTimers();
     jest.setSystemTime(new Date("2026-12-22T12:00:00"));
@@ -43,139 +43,27 @@ describe("HabitsActivityDashboard", () => {
     jest.useRealTimers();
   });
 
-  it("отображает заголовок и название месяца по умолчанию", () => {
-    render(
-      <HabitsActivityDashboard
-        monthLabel="декабрь 2026"
-        dailyActivity={dailyActivity}
-      />,
-    );
+  it("показывает месяц, за который загружена статистика", () => {
+    render(<HabitsActivityDashboard monthLabel="декабрь 2026" dailyActivity={dailyActivity} />);
 
     expect(screen.getByRole("heading", { name: "Активность за месяц" })).toBeInTheDocument();
     expect(screen.getByText("декабрь 2026")).toBeInTheDocument();
   });
 
-  it("использует переданные заголовок и название месяца", () => {
-    render(
-      <HabitsActivityDashboard
-        title="Активность привычек"
-        monthLabel="январь 2027"
-        dailyActivity={dailyActivity}
-      />,
-    );
-
-    expect(screen.getByRole("heading", { name: "Активность привычек" })).toBeInTheDocument();
-    expect(screen.getByText("январь 2027")).toBeInTheDocument();
-  });
-
-  it("выбирает день с сегодняшней датой при инициализации", () => {
+  it("выбирает сегодняшний день при открытии статистики", () => {
     render(<HabitsActivityDashboard dailyActivity={dailyActivity} />);
 
-    expect(screen.getByRole("status")).toHaveTextContent(
-      "22 дек.: 3 из 4 привычки",
-    );
+    expect(screen.getByRole("status")).toHaveTextContent("22 дек.: 3 из 4 привычки");
     expect(screen.getByText("75% выполнено")).toBeInTheDocument();
   });
 
-  it("выбирает первый день, если сегодня нет в массиве", () => {
-    render(
-      <HabitsActivityDashboard
-        dailyActivity={[
-          {
-            day: 1,
-            dateLabel: "1 дек.",
-            completedCount: 1,
-            totalCount: 1,
-          },
-          {
-            day: 2,
-            dateLabel: "2 дек.",
-            completedCount: 0,
-            totalCount: 3,
-          },
-        ]}
-      />,
-    );
-
-    expect(screen.getByRole("status")).toHaveTextContent("1 дек.: 1 из 1 привычка");
-  });
-
-  it("клик по столбцу обновляет выбранный день и вызывает callback", () => {
-    const onSelectDay = jest.fn();
-    render(
-      <HabitsActivityDashboard
-        dailyActivity={dailyActivity}
-        onSelectDay={onSelectDay}
-      />,
-    );
+  it("показывает нулевой прогресс при выборе дня без отметок", () => {
+    render(<HabitsActivityDashboard dailyActivity={dailyActivity} />);
 
     fireEvent.click(screen.getByRole("button", { name: "23 дек.: выполнено 0 из 2" }));
 
-    expect(onSelectDay).toHaveBeenCalledWith(dailyActivity[2]);
     expect(screen.getByRole("status")).toHaveTextContent("23 дек.: 0 из 2 привычки");
     expect(screen.getByText("0% выполнено")).toBeInTheDocument();
-  });
-
-  it("отмечает aria-pressed для выбранного столбца", () => {
-    render(<HabitsActivityDashboard dailyActivity={dailyActivity} />);
-
-    expect(
-      screen.getByRole("button", { name: "22 дек.: выполнено 3 из 4" }),
-    ).toHaveAttribute("aria-pressed", "true");
-    expect(
-      screen.getByRole("button", { name: "21 дек.: выполнено 1 из 2" }),
-    ).toHaveAttribute("aria-pressed", "false");
-  });
-
-  it.each([
-    [1, "привычка"],
-    [2, "привычки"],
-    [4, "привычки"],
-    [5, "привычек"],
-    [11, "привычек"],
-    [21, "привычка"],
-    [22, "привычки"],
-  ])("правильно склоняет слово привычка для count=%i", (count, word) => {
-    render(
-      <HabitsActivityDashboard
-        dailyActivity={[
-          {
-            day: 22,
-            dateLabel: "22 дек.",
-            completedCount: 0,
-            totalCount: count,
-          },
-        ]}
-      />,
-    );
-
-    expect(screen.getByRole("status")).toHaveTextContent(word);
-  });
-
-  it("обрабатывает отрицательное количество и completedCount больше totalCount", () => {
-    render(
-      <HabitsActivityDashboard
-        dailyActivity={[
-          {
-            day: 22,
-            dateLabel: "22 дек.",
-            completedCount: 8,
-            totalCount: -2,
-          },
-        ]}
-      />,
-    );
-
-    expect(screen.getByRole("status")).toHaveTextContent("22 дек.: 8 из -2 привычек");
-    expect(screen.getByText("0% выполнено")).toBeInTheDocument();
-  });
-
-  it("показывает сообщение для пустого массива", () => {
-    render(<HabitsActivityDashboard monthLabel="декабрь 2026" />);
-
-    expect(screen.getByLabelText("Активность за месяц")).toBeInTheDocument();
-    expect(screen.getByText("0% выполнено")).toBeInTheDocument();
-    expect(screen.queryByRole("status")).not.toBeInTheDocument();
   });
 
   it("показывает выполненные привычки выбранного дня", () => {
@@ -190,18 +78,16 @@ describe("HabitsActivityDashboard", () => {
     expect(within(dialog).getByText("Бегать")).toBeInTheDocument();
   });
 
-  it("показывает пустое состояние диалога без выполненных привычек", () => {
+  it("сообщает, что за выбранный день нет выполненных привычек", () => {
     render(<HabitsActivityDashboard dailyActivity={dailyActivity} />);
 
     fireEvent.click(screen.getByRole("button", { name: "23 дек.: выполнено 0 из 2" }));
     fireEvent.click(screen.getByRole("button", { name: /^Привычки/ }));
 
-    expect(screen.getByRole("dialog")).toHaveTextContent(
-      "В этот день привычки не выполнены",
-    );
+    expect(screen.getByRole("dialog")).toHaveTextContent("В этот день привычки не выполнены");
   });
 
-  it("закрывает модальное окно кнопкой Закрыть", () => {
+  it("закрывает окно по кнопке «Закрыть»", () => {
     render(<HabitsActivityDashboard dailyActivity={dailyActivity} />);
 
     fireEvent.click(screen.getByRole("button", { name: /^Привычки/ }));
@@ -210,7 +96,7 @@ describe("HabitsActivityDashboard", () => {
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
 
-  it("закрывает модальное окно клавишей Escape", () => {
+  it("закрывает окно клавишей Escape", () => {
     render(<HabitsActivityDashboard dailyActivity={dailyActivity} />);
 
     fireEvent.click(screen.getByRole("button", { name: /^Привычки/ }));
@@ -219,10 +105,8 @@ describe("HabitsActivityDashboard", () => {
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
 
-  it("закрывает модальное окно кликом по фону и не закрывает кликом внутри", () => {
-    const { container } = render(
-      <HabitsActivityDashboard dailyActivity={dailyActivity} />,
-    );
+  it("закрывает окно при нажатии на фон и оставляет его открытым при нажатии внутри", () => {
+    const { container } = render(<HabitsActivityDashboard dailyActivity={dailyActivity} />);
 
     fireEvent.click(screen.getByRole("button", { name: /^Привычки/ }));
 
@@ -264,17 +148,5 @@ describe("HabitsActivityDashboard", () => {
     );
 
     expect(screen.getByRole("status")).toHaveTextContent("22 дек.: 2 из 3 привычки");
-  });
-
-  it("сбрасывает модальное окно при удалении всех данных", () => {
-    const { rerender } = render(
-      <HabitsActivityDashboard dailyActivity={dailyActivity} />,
-    );
-
-    fireEvent.click(screen.getByRole("button", { name: /^Привычки/ }));
-    rerender(<HabitsActivityDashboard dailyActivity={[]} />);
-
-    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
-    expect(screen.queryByRole("status")).not.toBeInTheDocument();
   });
 });

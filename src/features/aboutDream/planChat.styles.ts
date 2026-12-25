@@ -173,7 +173,8 @@ export const MarkdownBody = styled.div`
     text-align: left;
   }
 
-  > :first-child {
+  /* Убираем отступ только у первого блока сообщения, пропуская теги стилей. */
+  > :first-of-type:not(:not(style) ~ *) {
     margin-top: 0;
   }
   > :last-child {

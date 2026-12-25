@@ -2,13 +2,12 @@ import React from "react";
 
 import { useNavigate } from "react-router-dom";
 
-import { CreateDreamForm, DreamFormData } from "../features/createDreamForm/createDreamForm";
+import { CreateDreamForm } from "../features/createDreamForm/createDreamForm";
 
 export const FormDreams = () => {
   const navigate = useNavigate();
 
-  const handleCreateDream = (data: DreamFormData) => {
-    console.log("Данные новой мечты:", data);
+  const handleCreateDream = () => {
     navigate("/dashboard");
   };
 

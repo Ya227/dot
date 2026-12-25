@@ -10,25 +10,7 @@ import {
   useCreateDreamMutation,
   useUpdateDreamMutation,
 } from "../../services/dreamsApi";
-
-const MAX_IMAGE_SIZE_BYTES = 5 * 1024 * 1024;
-const ALLOWED_IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp"];
-
-const readFileAsDataUrl = (file: File): Promise<string> =>
-  new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => {
-      if (typeof reader.result === "string") {
-        resolve(reader.result);
-      } else {
-        reject(new Error("Не удалось прочитать файл изображения"));
-      }
-    };
-    reader.onerror = () =>
-      reject(reader.error ?? new Error("Не удалось прочитать файл изображения"));
-    reader.onabort = () => reject(new Error("Чтение файла изображения прервано"));
-    reader.readAsDataURL(file);
-  });
+import { ALLOWED_IMAGE_TYPES, compressPhoto, MAX_IMAGE_SIZE_BYTES } from "../../services/images";
 
 export interface DreamFormData {
   title: string;
@@ -63,7 +45,8 @@ export const CreateDreamForm: React.FC<CreateDreamFormProps> = ({ dream, onSubmi
   const imageInputRef = useRef<HTMLInputElement>(null);
   const [createDream, { isLoading: isCreating }] = useCreateDreamMutation();
   const [updateDream, { isLoading: isUpdating }] = useUpdateDreamMutation();
-  const isSubmitting = isCreating || isUpdating;
+  const [processing, setProcessing] = useState(false);
+  const isSubmitting = processing || isCreating || isUpdating;
 
   useEffect(
     () => () => {
@@ -79,6 +62,8 @@ export const CreateDreamForm: React.FC<CreateDreamFormProps> = ({ dream, onSubmi
 
     if (!formData.title.trim()) {
       newErrors.title = "Введите название мечты";
+    } else if (formData.title.trim().length > 255) {
+      newErrors.title = "Название мечты не должно превышать 255 символов";
     }
     if (!formData.description.trim()) {
       newErrors.description = "Заполните описание мечты";
@@ -133,19 +118,20 @@ export const CreateDreamForm: React.FC<CreateDreamFormProps> = ({ dream, onSubmi
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!validate()) {
+    if (isSubmitting || !validate()) {
       return;
     }
 
     setSubmitError("");
     setIsSubmitted(false);
 
+    setProcessing(true);
     try {
       const imageUrl = formData.image
-        ? await readFileAsDataUrl(formData.image)
+        ? await compressPhoto(formData.image, 1200, 650_000, "image/webp")
         : (dream?.image_url ?? null);
       const dreamFields = {
-        title: formData.title,
+        title: formData.title.trim(),
         description: formData.description,
         target_date: formData.deadline,
         image_url: imageUrl,
@@ -179,6 +165,8 @@ export const CreateDreamForm: React.FC<CreateDreamFormProps> = ({ dream, onSubmi
     } catch (error) {
       console.error("Ошибка при сохранении мечты:", error);
       setSubmitError(getApiErrorMessage(error, "Не удалось сохранить мечту. Попробуйте ещё раз."));
+    } finally {
+      setProcessing(false);
     }
   };
 
@@ -229,6 +217,7 @@ export const CreateDreamForm: React.FC<CreateDreamFormProps> = ({ dream, onSubmi
           <S.Label htmlFor="title">Название мечты</S.Label>
           <S.Input
             id="title"
+            maxLength={255}
             name="title"
             type="text"
             placeholder="Например: Открыть уютное котокафе"

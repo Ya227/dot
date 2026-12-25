@@ -1,5 +1,6 @@
 import styled from "@emotion/styled";
 
+export { ModalBackdrop as DetailsBackdrop } from "../../components/styles/dialogs.styles";
 export const DashboardCard = styled.section`
   background-color: var(--page);
   border: 1px solid var(--border);
@@ -145,18 +146,6 @@ export const DetailsCount = styled.span`
   font-size: 0.72rem;
 `;
 
-export const DetailsBackdrop = styled.div`
-  position: fixed;
-  inset: 0;
-  z-index: 1100;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 24px;
-  background: rgba(17, 24, 39, 0.48);
-  backdrop-filter: blur(2px);
-`;
-
 export const DetailsDialog = styled.div`
   width: min(440px, 100%);
   max-height: min(560px, calc(100dvh - 48px));
@@ -243,29 +232,6 @@ export const ModalHabitCheck = styled.span`
   background: var(--purple);
   color: #ffffff;
   font-size: 0.75rem;
-`;
-
-export const CompletedHabitsList = styled.div`
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin: -8px 0 20px;
-`;
-
-export const CompletedHabitTag = styled.span`
-  display: inline-flex;
-  align-items: center;
-  max-width: 220px;
-  padding: 5px 10px;
-  border-radius: 999px;
-  background: var(--lavender);
-  color: var(--violet);
-  font-size: 0.78rem;
-  font-weight: 600;
-  line-height: 1.25;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
 `;
 
 export const EmptyCompletedHabits = styled.span`

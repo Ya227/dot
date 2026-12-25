@@ -1,11 +1,7 @@
-import { keyframes } from "@emotion/react";
 import styled from "@emotion/styled";
 
-const spin = keyframes`
-  to {
-    transform: rotate(360deg);
-  }
-`;
+export { CoverImage as DreamThumbImage } from "../../components/styles/coverImage.styles";
+export { DeleteSpinner, SmallSpinner } from "../../components/styles/spinners.styles";
 
 export const CardContainer = styled.section`
   background-color: var(--page);
@@ -119,13 +115,6 @@ export const DreamThumbBox = styled.div<{ hasImage?: boolean }>`
   }
 `;
 
-export const DreamThumbImage = styled.img`
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  display: block;
-`;
-
 export const HabitTextGroup = styled.div`
   display: flex;
   flex-direction: column;
@@ -202,116 +191,6 @@ export const DeleteHabitButton = styled.button`
   &:disabled {
     cursor: wait;
     opacity: 0.6;
-  }
-`;
-
-export const DeleteSpinner = styled.span`
-  width: 14px;
-  height: 14px;
-  border: 2px solid #d1d5db;
-  border-top-color: #6b7280;
-  border-radius: 50%;
-  animation: ${spin} 0.7s linear infinite;
-`;
-
-export const SmallSpinner = styled.span`
-  width: 14px;
-  height: 14px;
-  border: 2px solid rgba(255, 255, 255, 0.55);
-  border-top-color: #ffffff;
-  border-radius: 50%;
-  animation: ${spin} 0.7s linear infinite;
-`;
-
-export const ConfirmBackdrop = styled.div`
-  position: fixed;
-  inset: 0;
-  z-index: 1100;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 24px;
-  background: rgba(17, 24, 39, 0.48);
-  backdrop-filter: blur(2px);
-`;
-
-export const ConfirmDialog = styled.div`
-  width: min(480px, 100%);
-  padding: 28px;
-  border: 1px solid var(--border);
-  border-radius: 20px;
-  background: var(--page);
-  box-shadow: 0 20px 50px rgba(91, 33, 182, 0.22);
-  animation: fade-in 0.18s ease-out;
-
-  @keyframes fade-in {
-    from {
-      opacity: 0;
-      transform: translateY(8px) scale(0.98);
-    }
-  }
-
-  @media (max-width: 520px) {
-    padding: 22px 18px;
-    border-radius: 16px;
-  }
-`;
-
-export const ConfirmTitle = styled.h2`
-  margin: 0 0 10px;
-  color: var(--ink);
-  font-size: 1.12rem;
-  font-weight: 700;
-`;
-
-export const ConfirmText = styled.p`
-  margin: 0 0 24px;
-  color: var(--body);
-  line-height: 1.5;
-`;
-
-export const ConfirmActions = styled.div`
-  display: flex;
-  justify-content: flex-end;
-  gap: 10px;
-
-  @media (max-width: 420px) {
-    flex-direction: column-reverse;
-
-    button {
-      width: 100%;
-      min-height: 44px;
-    }
-  }
-`;
-
-export const ConfirmCancelButton = styled.button`
-  padding: 10px 16px;
-  border: 1px solid var(--border);
-  border-radius: 10px;
-  background: var(--page);
-  color: var(--ink);
-  font-weight: 600;
-  cursor: pointer;
-`;
-
-export const ConfirmDeleteButton = styled.button`
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  min-width: 96px;
-  padding: 10px 16px;
-  border: none;
-  border-radius: 10px;
-  background: var(--purple);
-  color: #ffffff;
-  font-weight: 700;
-  cursor: pointer;
-
-  &:disabled {
-    cursor: wait;
-    opacity: 0.75;
   }
 `;
 

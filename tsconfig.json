@@ -11,7 +11,8 @@
     "typeRoots": ["node_modules/@types", "src/typings"],
     "types": ["webpack-env", "node"],
     "resolveJsonModule": true,
-    "moduleResolution": "bundler"
+    "moduleResolution": "bundler",
+    "paths": { "@brojs/cli": ["./src/brojs-cli.d.ts"] }
   },
   "include": ["src/**/*"],
   "exclude": ["node_modules", "**/*.test.ts", "**/*.test.tsx", "node_modules/@types/jest"]

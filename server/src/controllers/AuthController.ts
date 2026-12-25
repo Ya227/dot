@@ -71,7 +71,6 @@ const refreshCookieOptions = () => {
     secure: isProduction,
     sameSite: isProduction ? ("none" as const) : ("lax" as const),
     path: "/api/auth",
-    maxAge: REFRESH_SESSION_TTL_MS,
   };
 };
 
@@ -93,7 +92,10 @@ const issueSession = async (user: IUser, res: Response, statusCode: number): Pro
   const refreshToken = randomBytes(32).toString("base64url");
   const expiresAt = new Date(Date.now() + REFRESH_SESSION_TTL_MS);
   await AuthSessionModel.create(user.id, hashRefreshToken(refreshToken), expiresAt);
-  res.cookie(REFRESH_COOKIE_NAME, refreshToken, refreshCookieOptions());
+  res.cookie(REFRESH_COOKIE_NAME, refreshToken, {
+    ...refreshCookieOptions(),
+    maxAge: REFRESH_SESSION_TTL_MS,
+  });
   res.status(statusCode).json({ user: publicUser(user), token: createAccessToken(user) });
 };
 
@@ -141,6 +143,17 @@ export class AuthController {
     }
   }
 
+  static async logout(req: Request, res: Response, next: NextFunction): Promise<void> {
+    try {
+      const token = readRefreshToken(req);
+      if (token) await AuthSessionModel.revoke(hashRefreshToken(token));
+      res.clearCookie(REFRESH_COOKIE_NAME, refreshCookieOptions());
+      res.status(204).end();
+    } catch (error) {
+      next(error);
+    }
+  }
+
   static async refresh(req: Request, res: Response, next: NextFunction): Promise<void> {
     try {
       const currentToken = readRefreshToken(req);
@@ -162,7 +175,10 @@ export class AuthController {
         return;
       }
 
-      res.cookie(REFRESH_COOKIE_NAME, nextToken, refreshCookieOptions());
+      res.cookie(REFRESH_COOKIE_NAME, nextToken, {
+        ...refreshCookieOptions(),
+        maxAge: REFRESH_SESSION_TTL_MS,
+      });
       res.status(200).json({ user: publicUser(user), token: createAccessToken(user) });
     } catch (error) {
       next(error);

@@ -1,31 +1,9 @@
-import { keyframes } from "@emotion/react";
 import styled from "@emotion/styled";
 
-const fadeIn = keyframes`
-  from {
-    opacity: 0;
-    transform: translateY(12px) scale(0.98);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0) scale(1);
-  }
-`;
+import { fadeIn } from "../../components/styles/fields.styles";
 
-const spin = keyframes`
-  to {
-    transform: rotate(360deg);
-  }
-`;
-
-export const ButtonSpinner = styled.span`
-  width: 16px;
-  height: 16px;
-  border: 2px solid rgba(91, 33, 182, 0.25);
-  border-top-color: #5b21b6;
-  border-radius: 50%;
-  animation: ${spin} 0.7s linear infinite;
-`;
+export { ButtonSpinner } from "../../components/styles/spinners.styles";
+export { FormGroup } from "../../components/styles/fields.styles";
 
 export const ModalBackdrop = styled.div`
   position: fixed;
@@ -98,12 +76,6 @@ export const StyledForm = styled.form`
   }
 `;
 
-export const FormGroup = styled.div`
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-`;
-
 export const Label = styled.label`
   color: #ffffff;
   font-size: 14px;
@@ -132,7 +104,6 @@ export const Input = styled.input<{ hasError?: boolean }>`
     box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.15);
   }
 `;
-
 
 export const ErrorMessage = styled.span`
   margin-top: 4px;

@@ -1,16 +1,12 @@
 import styled from "@emotion/styled";
 
-export const SelectorRoot = styled.div`
-  position: relative;
-  width: 100%;
-`;
+export { FieldRoot as SelectorRoot, FieldValue as SelectorValue } from "../styles/fields.styles";
 
 export const SelectorButton = styled.button<{ $hasError?: boolean }>`
   width: 100%;
   min-height: 46px;
   padding: 12px 44px 12px 16px;
-  border: 1px solid ${({ $hasError }) =>
-    $hasError ? "#f87171" : "rgba(255, 255, 255, 0.4)"};
+  border: 1px solid ${({ $hasError }) => ($hasError ? "#f87171" : "rgba(255, 255, 255, 0.4)")};
   border-radius: 12px;
   outline: none;
   background: #6d3abd;
@@ -37,13 +33,6 @@ export const SelectorButton = styled.button<{ $hasError?: boolean }>`
     cursor: not-allowed;
     opacity: 0.65;
   }
-`;
-
-export const SelectorValue = styled.span`
-  display: block;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 `;
 
 export const Arrow = styled.span<{ $open: boolean }>`

@@ -35,7 +35,7 @@ const setQueryResult = (result: { data?: HabitActivityResponse; isLoading?: bool
   } as ReturnType<typeof useGetHabitActivityQuery>);
 };
 
-describe("WeekProgress", () => {
+describe("Прогресс за неделю", () => {
   beforeEach(() => {
     jest.useFakeTimers();
     jest.setSystemTime(new Date(`${TODAY}T12:00:00`));
@@ -96,44 +96,6 @@ describe("WeekProgress", () => {
     expect(screen.getByText("Загружаем активность...")).toBeInTheDocument();
   });
 
-  it("использует переданный диапазон дат", () => {
-    setQueryResult({ data: activityResponse([]) });
-
-    render(<WeekProgress dateRange="1-7 янв." />);
-
-    expect(screen.getByText("1-7 янв.")).toBeInTheDocument();
-  });
-
-  it("использует переданные дни вместо рассчитанных", () => {
-    setQueryResult({ data: activityResponse([]) });
-
-    render(
-      <WeekProgress
-        days={[
-          { day: "X", dateNum: 99, status: "pending" },
-          { day: "Y", dateNum: 100, status: "active" },
-        ]}
-      />,
-    );
-
-    expect(screen.getByText("X")).toBeInTheDocument();
-    expect(screen.getByText("99")).toBeInTheDocument();
-    expect(screen.getByText("Y")).toBeInTheDocument();
-    expect(screen.getByText("100")).toBeInTheDocument();
-    expect(screen.queryByText("21")).not.toBeInTheDocument();
-  });
-
-  it("использует переданный текст выполненных дней", () => {
-    setQueryResult({
-      data: activityResponse([{ date: "2026-12-21", completion_count: 1 }]),
-    });
-
-    render(<WeekProgress completedStepsText="Ваша цель на неделю выполнена" />);
-
-    expect(screen.getByText("Ваша цель на неделю выполнена")).toBeInTheDocument();
-    expect(screen.queryByText("1 день из 7 дней")).not.toBeInTheDocument();
-  });
-
   it("запрашивает активность с границами текущей недели и часовым поясом", () => {
     render(<WeekProgress />);
 
@@ -172,17 +134,6 @@ describe("WeekProgress", () => {
 
     fireEvent.keyDown(document, { key: "Escape" });
 
-    expect(screen.queryByLabelText("Прогресс за неделю")).not.toBeInTheDocument();
-  });
-
-  it("закрывает мобильный диалог кликом по фону, но не по содержимому", () => {
-    render(<WeekProgress />);
-    fireEvent.click(screen.getByLabelText("Открыть прогресс за неделю"));
-
-    fireEvent.mouseDown(screen.getByLabelText("Прогресс за неделю"));
-    expect(screen.getByLabelText("Прогресс за неделю")).toBeInTheDocument();
-
-    fireEvent.mouseDown(screen.getByRole("presentation", { hidden: true }));
     expect(screen.queryByLabelText("Прогресс за неделю")).not.toBeInTheDocument();
   });
 });

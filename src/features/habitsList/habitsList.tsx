@@ -2,6 +2,7 @@ import React, { useState } from "react";
 
 import * as S from "./habitsList.styles";
 import { AiBadge } from "../../components/aiBadge";
+import { DeleteDialog } from "../../components/DeleteDialog";
 
 export interface HabitItem {
   id: string;
@@ -217,32 +218,13 @@ export const HabitDeleteDialog: React.FC<HabitDeleteDialogProps> = ({
   if (!habit) return null;
 
   return (
-    <S.ConfirmBackdrop
-      role="presentation"
-      onMouseDown={(event) => {
-        if (event.target === event.currentTarget && !isDeleting) onCancel();
-      }}
-    >
-      <S.ConfirmDialog role="alertdialog" aria-modal="true" aria-labelledby="delete-habit-title">
-        <S.ConfirmTitle id="delete-habit-title">dot уточняет</S.ConfirmTitle>
-        <S.ConfirmText>Хотите удалить привычку «{habit.title}»?</S.ConfirmText>
-        <S.ConfirmActions>
-          <S.ConfirmCancelButton type="button" onClick={onCancel} disabled={isDeleting}>
-            Нет
-          </S.ConfirmCancelButton>
-          <S.ConfirmDeleteButton type="button" onClick={onConfirm} disabled={isDeleting}>
-            {isDeleting ? (
-              <>
-                <S.DeleteSpinner />
-                Удаление...
-              </>
-            ) : (
-              "Да"
-            )}
-          </S.ConfirmDeleteButton>
-        </S.ConfirmActions>
-      </S.ConfirmDialog>
-    </S.ConfirmBackdrop>
+    <DeleteDialog
+      kind="habit"
+      title={habit.title}
+      isDeleting={isDeleting}
+      onConfirm={onConfirm}
+      onCancel={onCancel}
+    />
   );
 };
 

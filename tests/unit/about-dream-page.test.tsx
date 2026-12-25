@@ -94,8 +94,8 @@ afterEach(() => {
   jest.clearAllMocks();
 });
 
-describe("AboutDream page", () => {
-  it("opens the selected dream board and updates the tab query parameter", () => {
+describe("Страница мечты", () => {
+  it("открывает доску выбранной мечты и обновляет адрес страницы", () => {
     renderAboutDream("/aboutDream/dream-1?tab=chat");
 
     fireEvent.click(screen.getByRole("button", { name: "Доска" }));
@@ -104,7 +104,7 @@ describe("AboutDream page", () => {
     expect(screen.getByTestId("current-search")).toHaveTextContent("?tab=board");
   });
 
-  it("keeps resources mounted after opening and hides them when switching tabs", () => {
+  it("скрывает уже загруженные ресурсы при переходе на другую вкладку", () => {
     renderAboutDream("/aboutDream/dream-1?tab=chat");
 
     expect(screen.queryByTestId("dream-resources")).not.toBeInTheDocument();

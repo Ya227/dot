@@ -91,7 +91,7 @@ const getFileInput = (): HTMLInputElement => {
   return input;
 };
 
-describe("CreateDreamForm", () => {
+describe("Форма создания и редактирования мечты", () => {
   beforeEach(() => {
     jest.clearAllMocks();
     setupMutationHooks();
@@ -121,7 +121,7 @@ describe("CreateDreamForm", () => {
     ));
   });
 
-  it("отображает пустую форму для создания мечты", () => {
+  it("показывает пустую форму для новой мечты", () => {
     render(<CreateDreamForm />);
 
     expect(screen.getByText("Создать новую мечту")).toBeInTheDocument();
@@ -147,7 +147,7 @@ describe("CreateDreamForm", () => {
     expect(screen.getByRole("button", { name: "Сохранить изменения" })).toBeInTheDocument();
   });
 
-  it("показывает ошибки валидации и не вызывает mutation при пустой форме", () => {
+  it("показывает ошибки и не отправляет пустую форму", () => {
     render(<CreateDreamForm />);
 
     fireEvent.click(screen.getByRole("button", { name: "Создать мечту ✨" }));
@@ -158,7 +158,7 @@ describe("CreateDreamForm", () => {
     expect(mockCreateDream).not.toHaveBeenCalled();
   });
 
-  it("очищает ошибку поля после его исправления", () => {
+  it("убирает сообщение об ошибке после исправления поля", () => {
     render(<CreateDreamForm />);
 
     fireEvent.click(screen.getByRole("button", { name: "Создать мечту ✨" }));
@@ -169,7 +169,7 @@ describe("CreateDreamForm", () => {
     expect(screen.queryByText("Введите название мечты")).not.toBeInTheDocument();
   });
 
-  it("создает мечту, уведомляет onSubmit и очищает форму после успеха", async () => {
+  it("создаёт мечту и очищает форму после сохранения", async () => {
     const onSubmit = jest.fn();
     render(<CreateDreamForm onSubmit={onSubmit} />);
 
@@ -205,7 +205,7 @@ describe("CreateDreamForm", () => {
     expect(screen.getByLabelText("Планируемая дата достижения")).toHaveValue("");
   });
 
-  it("обновляет существующую мечту с выбранным статусом", async () => {
+  it("сохраняет выбранный статус при редактировании мечты", async () => {
     const onSubmit = jest.fn();
     render(<CreateDreamForm dream={existingDream} onSubmit={onSubmit} />);
 
@@ -234,7 +234,7 @@ describe("CreateDreamForm", () => {
     expect(await screen.findByText("Изменения сохранены!")).toBeInTheDocument();
   });
 
-  it("показывает сообщение API при ошибке сохранения", async () => {
+  it("показывает сообщение сервера, если мечту не удалось сохранить", async () => {
     mockCreateUnwrap.mockRejectedValue({
       data: { message: "Не удалось создать мечту" },
     });
@@ -258,9 +258,10 @@ describe("CreateDreamForm", () => {
   });
 
   it.each([
-    ["text/plain", "Выберите изображение в формате JPG, PNG или WebP."],
-    ["image/gif", "Выберите изображение в формате JPG, PNG или WebP."],
-  ])("отклоняет неподдерживаемый тип изображения %s", (type, errorMessage) => {
+    ["текстовый файл вместо изображения", "text/plain"],
+    ["изображение в формате GIF", "image/gif"],
+  ])("отклоняет %s", (_, type) => {
+    const errorMessage = "Выберите изображение в формате JPG, PNG или WebP.";
     render(<CreateDreamForm />);
     const file = new File(["image"], "cover.gif", { type });
 
@@ -272,7 +273,7 @@ describe("CreateDreamForm", () => {
     expect(screen.queryByRole("img", { name: "Preview" })).not.toBeInTheDocument();
   });
 
-  it("отклоняет изображение размером больше пяти мегабайт", () => {
+  it("отклоняет изображение размером больше 5 МБ", () => {
     render(<CreateDreamForm />);
     const file = new File([new Uint8Array(5 * 1024 * 1024 + 1)], "cover.png", {
       type: "image/png",
@@ -288,7 +289,7 @@ describe("CreateDreamForm", () => {
     expect(screen.queryByRole("img", { name: "Preview" })).not.toBeInTheDocument();
   });
 
-  it("показывает состояние загрузки и отключает кнопки во время сохранения", () => {
+  it("показывает ход сохранения и блокирует кнопки до ответа сервера", () => {
     setupMutationHooks({ isCreating: true });
     render(<CreateDreamForm onCancel={jest.fn()} />);
 
@@ -296,7 +297,7 @@ describe("CreateDreamForm", () => {
     expect(screen.getByRole("button", { name: "Отмена" })).toBeDisabled();
   });
 
-  it("вызывает onCancel при нажатии на кнопку отмены", () => {
+  it("отменяет создание мечты по кнопке «Отмена»", () => {
     const onCancel = jest.fn();
     render(<CreateDreamForm onCancel={onCancel} />);
 

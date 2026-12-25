@@ -49,6 +49,7 @@ export interface HabitActivityResponse {
 export const habitsApi = createApi({
   reducerPath: "habitsApi",
   baseQuery: baseQueryWithReauth,
+  refetchOnFocus: true,
   tagTypes: ["Habit", "HabitCompletion", "HabitActivity"],
   keepUnusedDataFor: 60,
   endpoints: (builder) => ({

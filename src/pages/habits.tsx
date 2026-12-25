@@ -9,6 +9,7 @@ import {
   DailyHabitActivityItem,
 } from "../features/habitsActivityDashboard/habitsActivityDashboard";
 import HabitsList, { HabitDeleteDialog, HabitItem } from "../features/habitsList/habitsList";
+import { localDate, useCalendar } from "../services/calendar";
 import { getApiErrorMessage, useGetDreamsQuery } from "../services/dreamsApi";
 import {
   useCreateHabitMutation,
@@ -54,38 +55,26 @@ function Habits() {
   const [pendingDayKey, setPendingDayKey] = useState("");
 
   const { data: dreams = [] } = useGetDreamsQuery();
-  const { data: serverHabits = [], isLoading: isHabitsLoading } = useGetHabitsQuery();
+  const list = useGetHabitsQuery();
+  const { data: serverHabits = [] } = list;
 
-  const weekRange = useMemo(() => {
-    const now = new Date();
-    const monday = new Date(now);
-    const day = now.getDay();
-    monday.setDate(now.getDate() - (day === 0 ? 6 : day - 1));
-    const sunday = new Date(monday);
-    sunday.setDate(monday.getDate() + 6);
-    const format = (date: Date) => {
-      const year = date.getFullYear();
-      const month = String(date.getMonth() + 1).padStart(2, "0");
-      const dayNumber = String(date.getDate()).padStart(2, "0");
-      return `${year}-${month}-${dayNumber}`;
-    };
-    return { from: format(monday), to: format(sunday) };
-  }, []);
-
-  const monthRange = useMemo(() => {
-    const now = new Date();
-    const start = new Date(now.getFullYear(), now.getMonth(), 1);
-    const end = new Date(now.getFullYear(), now.getMonth() + 1, 0);
-    const format = (date: Date) =>
-      `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(
-        date.getDate(),
-      ).padStart(2, "0")}`;
-    return { from: format(start), to: format(end) };
-  }, []);
-
-  const { data: completions } = useGetHabitCompletionsQuery(weekRange);
-  const { data: monthCompletions } = useGetHabitCompletionsQuery(monthRange);
-  const { data: activity, isSuccess: isActivityLoaded } = useGetHabitActivityQuery(monthRange);
+  const { today, weekRange, monthRange } = useCalendar();
+  const week = useGetHabitCompletionsQuery(weekRange);
+  const month = useGetHabitCompletionsQuery(monthRange);
+  const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  // HabitController defaults to Moscow when timeZone is omitted.
+  const stats = useGetHabitActivityQuery(
+    timeZone === "Europe/Moscow" ? monthRange : { ...monthRange, timeZone },
+  );
+  const completions = week.isFetching ? week.currentData : week.data;
+  const monthCompletions = month.isFetching ? month.currentData : month.data;
+  const activity = stats.isFetching ? stats.currentData : stats.data;
+  const failures = [
+    { query: list, label: "список привычек" },
+    { query: week, label: "отметки за неделю" },
+    { query: month, label: "отметки за месяц" },
+    { query: stats, label: "статистику" },
+  ].filter(({ query }) => query.isError);
   const [createHabit, { isLoading: isCreateHabitLoading }] = useCreateHabitMutation();
   const [deleteHabit] = useDeleteHabitMutation();
   const [markCompletion] = useMarkHabitCompletionMutation();
@@ -114,10 +103,7 @@ function Habits() {
         weekDays: Array.from({ length: 7 }, (_, index) => {
           const date = new Date(monday);
           date.setDate(monday.getDate() + index);
-          const completedOn = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(
-            2,
-            "0",
-          )}-${String(date.getDate()).padStart(2, "0")}`;
+          const completedOn = localDate(date);
           return completedDates.has(completedOn);
         }),
       };
@@ -143,21 +129,18 @@ function Habits() {
     });
   }, [activity, monthCompletions, serverHabits]);
 
-  const monthLabel = new Date().toLocaleDateString("ru-RU", {
+  const monthLabel = today.toLocaleDateString("ru-RU", {
     month: "long",
     year: "numeric",
   });
 
   const handleToggleDay = async (habitId: string, dayIndex: number, nextCompleted: boolean) => {
+    if (!completions || week.isError || list.isError) return;
     const dayKey = `${habitId}:${dayIndex}`;
     setPendingDayKey(dayKey);
     const monday = new Date(`${weekRange.from}T12:00:00`);
     monday.setDate(monday.getDate() + dayIndex);
-    const completedOn = `${monday.getFullYear()}-${String(monday.getMonth() + 1).padStart(
-      2,
-      "0",
-    )}-${String(monday.getDate()).padStart(2, "0")}`;
-    const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+    const completedOn = localDate(monday);
     setActionError("");
     try {
       if (nextCompleted) {
@@ -208,8 +191,20 @@ function Habits() {
     <PageContainer>
       <WelcomeHabits onNewHabitClick={() => setIsCreateFormOpen(true)} />
       {actionError && <ActionError role="alert">{actionError}</ActionError>}
-      {isHabitsLoading ? (
+      {failures.length > 0 && (
+        <ActionError role="alert">
+          Не удалось загрузить {failures.map(({ label }) => label).join(", ")}.{" "}
+          <button type="button" onClick={() => failures.forEach(({ query }) => query.refetch())}>
+            Повторить
+          </button>
+        </ActionError>
+      )}
+      {list.isError || week.isError ? null : list.isLoading ||
+        week.isLoading ||
+        (week.isFetching && !completions) ? (
         <p>Загрузка привычек...</p>
+      ) : habits.length === 0 ? (
+        <p>У вас пока нет привычек.</p>
       ) : (
         <HabitsList
           habits={habits}
@@ -227,9 +222,17 @@ function Habits() {
           isSaving={isCreateHabitLoading}
         />
       )}
-      {isActivityLoaded && (
-        <HabitsActivityDashboard monthLabel={monthLabel} dailyActivity={dailyActivity} />
-      )}
+      {!list.isError &&
+        !stats.isError &&
+        !month.isError &&
+        (stats.isLoading || month.isLoading) && <p>Загрузка статистики...</p>}
+      {stats.isSuccess &&
+        !month.isError &&
+        !month.isLoading &&
+        !list.isError &&
+        !list.isLoading && (
+          <HabitsActivityDashboard monthLabel={monthLabel} dailyActivity={dailyActivity} />
+        )}
       <HabitDeleteDialog
         habit={habitToDelete}
         isDeleting={Boolean(deletingHabitId)}

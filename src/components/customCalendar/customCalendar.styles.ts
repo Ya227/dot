@@ -1,11 +1,7 @@
 import styled from "@emotion/styled";
 
+export { FieldRoot as CalendarRoot, FieldValue as CalendarValue } from "../styles/fields.styles";
 export type CalendarTheme = "purple" | "light";
-
-export const CalendarRoot = styled.div`
-  position: relative;
-  width: 100%;
-`;
 
 export const CalendarButton = styled.button<{
   $theme: CalendarTheme;
@@ -14,12 +10,9 @@ export const CalendarButton = styled.button<{
   width: 100%;
   min-height: 44px;
   padding: 11px 42px 11px 16px;
-  border: 1px solid ${({ $theme, $hasError }) =>
-    $hasError
-      ? "#f87171"
-      : $theme === "purple"
-        ? "rgba(255, 255, 255, 0.4)"
-        : "var(--border)"};
+  border: 1px solid
+    ${({ $theme, $hasError }) =>
+      $hasError ? "#f87171" : $theme === "purple" ? "rgba(255, 255, 255, 0.4)" : "var(--border)"};
   border-radius: ${({ $theme }) => ($theme === "purple" ? "12px" : "0.55rem")};
   outline: none;
   background: ${({ $theme }) => ($theme === "purple" ? "#6d3abd" : "var(--surface)")};
@@ -32,28 +25,21 @@ export const CalendarButton = styled.button<{
     box-shadow 0.2s ease;
 
   &:hover:not(:disabled) {
-    background: ${({ $theme }) =>
-      $theme === "purple" ? "#733dd0" : "var(--lavender)"};
+    background: ${({ $theme }) => ($theme === "purple" ? "#733dd0" : "var(--lavender)")};
   }
 
   &:focus-visible,
   &[aria-expanded="true"] {
     border-color: ${({ $theme }) => ($theme === "purple" ? "#ffffff" : "var(--purple)")};
-    box-shadow: 0 0 0 3px ${({ $theme }) =>
-      $theme === "purple" ? "rgba(255, 255, 255, 0.15)" : "rgba(124, 58, 237, 0.12)"};
+    box-shadow: 0 0 0 3px
+      ${({ $theme }) =>
+        $theme === "purple" ? "rgba(255, 255, 255, 0.15)" : "rgba(124, 58, 237, 0.12)"};
   }
 
   &:disabled {
     cursor: not-allowed;
     opacity: 0.65;
   }
-`;
-
-export const CalendarValue = styled.span`
-  display: block;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 `;
 
 export const CalendarIcon = styled.span`

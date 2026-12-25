@@ -1,6 +1,8 @@
 import { createApi } from "@reduxjs/toolkit/query/react";
 
 import { baseQueryWithReauth } from "./baseQueryWithReauth";
+import { redirectToLogin } from "./redirectToLogin";
+import { clearAccessToken } from "./tokenStorage";
 
 export interface User {
   id: string;
@@ -47,7 +49,13 @@ export interface ChangePasswordInput {
   new_password: string;
 }
 
-export { clearAccessToken, getAccessToken, setAccessToken } from "./tokenStorage";
+export { clearAccessToken };
+export { getAccessToken, setAccessToken } from "./tokenStorage";
+
+export const clearSessionAndRedirect = () => {
+  clearAccessToken();
+  redirectToLogin();
+};
 
 export const authApi = createApi({
   reducerPath: "authApi",
@@ -59,6 +67,9 @@ export const authApi = createApi({
     }),
     login: builder.mutation<AuthResponse, LoginInput>({
       query: (body) => ({ url: "auth/login", method: "POST", body }),
+    }),
+    logout: builder.mutation<void, void>({
+      query: () => ({ url: "auth/logout", method: "POST", timeout: 10000 }),
     }),
     getMe: builder.query<User, void>({
       query: () => "users/me",
@@ -85,6 +96,7 @@ export const authApi = createApi({
 export const {
   useRegisterMutation,
   useLoginMutation,
+  useLogoutMutation,
   useGetMeQuery,
   useUpdateProfileMutation,
   useChangeEmailMutation,
