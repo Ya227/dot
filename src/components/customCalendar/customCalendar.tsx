@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 
 import * as S from "./customCalendar.styles";
 
@@ -42,12 +42,16 @@ const formatDate = (value: string): string => {
 
 const isBefore = (date: Date, value?: string): boolean => {
   const limit = value ? parseDate(value) : null;
-  return limit ? date.getTime() < new Date(limit.getFullYear(), limit.getMonth(), limit.getDate()).getTime() : false;
+  return limit
+    ? date.getTime() < new Date(limit.getFullYear(), limit.getMonth(), limit.getDate()).getTime()
+    : false;
 };
 
 const isAfter = (date: Date, value?: string): boolean => {
   const limit = value ? parseDate(value) : null;
-  return limit ? date.getTime() > new Date(limit.getFullYear(), limit.getMonth(), limit.getDate()).getTime() : false;
+  return limit
+    ? date.getTime() > new Date(limit.getFullYear(), limit.getMonth(), limit.getDate()).getTime()
+    : false;
 };
 
 export const CustomCalendar: React.FC<CustomCalendarProps> = ({
@@ -68,9 +72,7 @@ export const CustomCalendar: React.FC<CustomCalendarProps> = ({
   const [isOpen, setIsOpen] = useState(false);
   const [popupPosition, setPopupPosition] = useState({ top: 0, left: 0 });
   const selectedDate = parseDate(value);
-  const [visibleMonth, setVisibleMonth] = useState(
-    () => selectedDate ?? new Date(),
-  );
+  const [visibleMonth, setVisibleMonth] = useState(() => selectedDate ?? new Date());
 
   useEffect(() => {
     if (!isOpen) return;
@@ -83,7 +85,7 @@ export const CustomCalendar: React.FC<CustomCalendarProps> = ({
     return () => document.removeEventListener("mousedown", handleOutsideClick);
   }, [isOpen]);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!isOpen) return;
 
     const updatePosition = () => {
@@ -109,7 +111,7 @@ export const CustomCalendar: React.FC<CustomCalendarProps> = ({
       setPopupPosition({ top, left });
     };
 
-    requestAnimationFrame(updatePosition);
+    updatePosition();
     window.addEventListener("resize", updatePosition);
     window.addEventListener("scroll", updatePosition, true);
     return () => {
@@ -139,15 +141,23 @@ export const CustomCalendar: React.FC<CustomCalendarProps> = ({
 
   const todayValue = toDateValue(new Date());
   const monthNames = [
-    "январь", "февраль", "март", "апрель", "май", "июнь",
-    "июль", "август", "сентябрь", "октябрь", "ноябрь", "декабрь",
+    "январь",
+    "февраль",
+    "март",
+    "апрель",
+    "май",
+    "июнь",
+    "июль",
+    "август",
+    "сентябрь",
+    "октябрь",
+    "ноябрь",
+    "декабрь",
   ];
   const monthLabel = `${monthNames[visibleMonth.getMonth()]} ${visibleMonth.getFullYear()} г.`;
 
   const moveMonth = (offset: number) => {
-    setVisibleMonth(
-      (current) => new Date(current.getFullYear(), current.getMonth() + offset, 1),
-    );
+    setVisibleMonth((current) => new Date(current.getFullYear(), current.getMonth() + offset, 1));
   };
 
   return (
@@ -179,11 +189,19 @@ export const CustomCalendar: React.FC<CustomCalendarProps> = ({
           style={{ top: popupPosition.top, left: popupPosition.left }}
         >
           <S.CalendarHeader>
-            <S.CalendarNavButton type="button" aria-label="Предыдущий месяц" onClick={() => moveMonth(-1)}>
+            <S.CalendarNavButton
+              type="button"
+              aria-label="Предыдущий месяц"
+              onClick={() => moveMonth(-1)}
+            >
               ‹
             </S.CalendarNavButton>
             <S.CalendarMonth>{monthLabel}</S.CalendarMonth>
-            <S.CalendarNavButton type="button" aria-label="Следующий месяц" onClick={() => moveMonth(1)}>
+            <S.CalendarNavButton
+              type="button"
+              aria-label="Следующий месяц"
+              onClick={() => moveMonth(1)}
+            >
               ›
             </S.CalendarNavButton>
           </S.CalendarHeader>
