@@ -293,7 +293,6 @@ export const DraftInput = styled.input`
   width: 100%;
   min-width: 0;
   height: 44px;
-  padding: 0 1rem;
   box-sizing: border-box;
   border: 1px solid var(--border);
   border-radius: 0.55rem;
@@ -305,6 +304,10 @@ export const DraftInput = styled.input`
     outline: none;
     border-color: var(--purple);
   }
+
+  &[aria-invalid="true"] {
+    border-color: var(--danger, #b42318);
+  }
 `;
 
 export const DraftButton = styled.button`
@@ -312,7 +315,7 @@ export const DraftButton = styled.button`
   align-items: center;
   justify-content: center;
   align-self: flex-start;
-  margin-top: 0.75rem; /* создаёт отступ от инпута сверху, равный отступу снизу */
+  margin-top: 0.75rem;
   border: 1px solid var(--purple);
   border-radius: 0.55rem;
   background: var(--page);

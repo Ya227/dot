@@ -64,15 +64,6 @@ export class DreamModel {
     return result.rows;
   }
 
-  static async findById(id: string): Promise<IDream | undefined> {
-    const query = `
-      SELECT ${dreamColumns} FROM dreams
-      WHERE id = $1;
-    `;
-    const result = await pool.query(query, [id]);
-    return result.rows[0];
-  }
-
   static async findByIdForUser(id: string, userId: string): Promise<IDream | undefined> {
     const query = `
       SELECT ${dreamColumns} FROM dreams
@@ -108,16 +99,6 @@ export class DreamModel {
     `;
     const result = await pool.query(query, [id, userId]);
     return result.rows[0];
-  }
-
-  static async updateProgress(id: string, progress: number): Promise<void> {
-    const query = `
-      UPDATE dreams
-      SET progress = $1,
-      updated_at = CURRENT_TIMESTAMP
-      WHERE id = $2;
-    `;
-    await pool.query(query, [progress, id]);
   }
 
   static async updateById(

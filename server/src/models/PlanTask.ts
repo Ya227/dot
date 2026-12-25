@@ -42,16 +42,6 @@ export class PlanTaskModel {
     return result.rows[0];
   }
 
-  static async findByStageId(stageId: string): Promise<IPlanTask[]> {
-    const query = `
-      SELECT * FROM plan_tasks 
-      WHERE stage_id = $1 
-      ORDER BY task_order ASC;
-    `;
-    const result = await pool.query(query, [stageId]);
-    return result.rows;
-  }
-
   static async updateById(
     id: string,
     userId: string,

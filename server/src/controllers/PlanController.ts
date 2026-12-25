@@ -5,6 +5,12 @@ import { PlanStageModel, PlanTaskModel, DreamModel } from "../models";
 import { changePlan } from "../models/planProgress";
 import { saveManualPlan } from "../services/manualPlan";
 
+const isValidStageTitle = (title: unknown): title is string => {
+  if (typeof title !== "string") return false;
+  const length = title.trim().length;
+  return length > 0 && length <= 255;
+};
+
 export class PlanController {
   static async save(req: AuthRequest, res: Response, next: NextFunction) {
     try {
@@ -27,8 +33,12 @@ export class PlanController {
         return;
       }
 
-      const { title, stage_order } = req.body;
-      const stage = await PlanStageModel.create(dreamId, title, stage_order || 1);
+      const { title, stage_order } = req.body ?? {};
+      if (!isValidStageTitle(title)) {
+        res.status(400).json({ message: "Укажите название этапа от 1 до 255 символов" });
+        return;
+      }
+      const stage = await PlanStageModel.create(dreamId, title.trim(), stage_order || 1);
       res.status(201).json(stage);
     } catch (error) {
       console.error(error);
@@ -40,13 +50,7 @@ export class PlanController {
     try {
       const stageId = req.params.id as string;
       const { title, status, progress } = req.body ?? {};
-      if (
-        progress !== undefined ||
-        status !== undefined ||
-        typeof title !== "string" ||
-        !title.trim() ||
-        title.trim().length > 255
-      ) {
+      if (progress !== undefined || status !== undefined || !isValidStageTitle(title)) {
         res.status(400).json({
           message:
             "Укажите название этапа до 255 символов. Статус и прогресс рассчитываются по задачам",

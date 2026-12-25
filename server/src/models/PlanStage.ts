@@ -32,16 +32,6 @@ export class PlanStageModel {
     return result.rows[0];
   }
 
-  static async findByDreamId(dreamId: string): Promise<IPlanStage[]> {
-    const query = `
-      SELECT * FROM plan_stages 
-      WHERE dream_id = $1 
-      ORDER BY stage_order ASC;
-    `;
-    const result = await pool.query(query, [dreamId]);
-    return result.rows;
-  }
-
   static async findByIdForUser(id: string, userId: string): Promise<IPlanStage | undefined> {
     const query = `
       SELECT ps.* FROM plan_stages ps
@@ -51,15 +41,6 @@ export class PlanStageModel {
     const result = await pool.query(query, [id, userId]);
     return result.rows[0];
   }
-
-  // static async updateProgress(id: string, progress: number, status: string): Promise<void> {
-  //   const query = `
-  //     UPDATE plan_stages
-  //     SET progress = $1, status = $2, updated_at = CURRENT_TIMESTAMP
-  //     WHERE id = $3;
-  //   `;
-  //   await pool.query(query, [progress, status, id]);
-  // }
 
   static async updateById(
     id: string,
