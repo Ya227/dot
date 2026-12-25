@@ -1,6 +1,7 @@
 import { PoolClient } from "pg";
 
 import pool from "./database";
+import { changePlan } from "./planProgress";
 import { IPlanTask } from "./PlanTask";
 
 export interface IPlanStage {
@@ -100,7 +101,11 @@ export class PlanStageModel {
       USING dreams d
       WHERE ps.id = $1 AND ps.dream_id = d.id AND d.user_id = $2;
     `;
-    const result = await pool.query(query, [id, userId]);
-    return result.rowCount !== 0;
+    return Boolean(
+      await changePlan("deleteStage", id, userId, async (client) => {
+        const result = await client.query(query, [id, userId]);
+        return result.rowCount ? true : undefined;
+      }),
+    );
   }
 }

@@ -2,7 +2,7 @@ import React, { useId, useState, FormEvent } from "react";
 
 import { Link, useNavigate } from "react-router-dom";
 
-import * as S from "./RegisterPage.styles";
+import * as S from "../../features/auth/auth.styles";
 import { useRegisterMutation, setAccessToken } from "../../services/authApi";
 import { getApiErrorMessage } from "../../services/dreamsApi";
 

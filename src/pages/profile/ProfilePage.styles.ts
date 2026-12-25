@@ -67,6 +67,12 @@ export const AvatarWrapper = styled.div`
   height: 120px;
   margin: 0 auto 24px;
 
+  img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    border-radius: 50%;
+  }
   .avatar {
     width: 100%;
     height: 100%;
@@ -93,7 +99,8 @@ export const AvatarWrapper = styled.div`
     align-items: center;
     justify-content: center;
     color: white;
-    border: 3px solid white;
+    padding: 0;
+    border: none;
     cursor: pointer;
   }
 `;
@@ -296,13 +303,6 @@ export const PasswordInputWrapper = styled.div`
   }
 `;
 
-export const Footer = styled.div`
-  padding: 24px 32px;
-  display: flex;
-  justify-content: flex-end;
-  background: #fafafa;
-`;
-
 export const LogoutButton = styled.button`
   display: block;
   margin: 24px auto 0;
@@ -341,4 +341,29 @@ export const SaveButton = styled.button`
   &:hover {
     background: var(--purple-dark);
   }
+`;
+
+export const Actions = styled.div`
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: center;
+`;
+
+export const CancelButton = styled.button`
+  background: none;
+  border: none;
+  color: var(--purple);
+  font-weight: 600;
+  cursor: pointer;
+  padding: 8px 4px;
+  font-size: 14px;
+  &:hover {
+    color: var(--violet);
+  }
+`;
+
+export const FieldError = styled.span`
+  color: #b42318;
+  font-size: 13px;
 `;

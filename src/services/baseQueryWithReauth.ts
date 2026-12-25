@@ -2,6 +2,7 @@ import { BaseQueryFn, FetchArgs } from "@reduxjs/toolkit/query";
 import { fetchBaseQuery } from "@reduxjs/toolkit/query/react";
 
 import { API_BASE_URL } from "./apiBaseUrl";
+import { redirectToLogin } from "./redirectToLogin";
 import { clearAccessToken, getAccessToken, setAccessToken } from "./tokenStorage";
 
 interface RefreshResult {
@@ -57,13 +58,6 @@ const refreshAccessToken = async (
     return await refreshPromise;
   } finally {
     refreshPromise = null;
-  }
-};
-
-const redirectToLogin = () => {
-  if (typeof window === "undefined") return;
-  if (window.location.pathname !== "/login" && window.location.pathname !== "/registration") {
-    window.location.assign("/login");
   }
 };
 

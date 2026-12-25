@@ -1,4 +1,5 @@
 import styled from "@emotion/styled";
+import { Link } from "react-router-dom";
 
 export const NavbarContainer = styled.header`
   background: rgba(255, 255, 255, 0.92);
@@ -25,7 +26,10 @@ export const NavInner = styled.div`
   gap: 8px;
 `;
 
-export const LogoLink = styled.a`
+export const LogoLink = styled(Link)`
+  background: transparent;
+  border: 0;
+  padding: 0;
   font-size: 24px;
   font-weight: 700;
   color: #5b21b6;
@@ -52,9 +56,9 @@ export const NavActions = styled.nav`
   }
 `;
 
-export const NavLink = styled.a<{ isActive?: boolean }>`
+export const NavLink = styled(Link)`
   text-decoration: none;
-  color: ${(props) => (props.isActive ? "#7C3AED" : "#4B5563")};
+  color: #4b5563;
   font-weight: 500;
   font-size: 15px;
   padding: 8px 12px;
@@ -72,12 +76,11 @@ export const NavLink = styled.a<{ isActive?: boolean }>`
     background-color: #f3f4f6;
   }
 
-  ${(props) =>
-    props.isActive &&
-    `
-    background-color: #EDE9FE;
+  &[aria-current="page"] {
+    color: #7c3aed;
+    background-color: #ede9fe;
     font-weight: 600;
-  `}
+  }
 `;
 
 export const AuthButton = styled.button<{ variant?: "primary" | "secondary" }>`

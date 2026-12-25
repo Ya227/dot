@@ -2,10 +2,7 @@ import { Response } from "express";
 
 import { AuthRequest } from "../middleware/auth";
 import { DreamBoardItemType, DreamBoardModel, IDreamBoardItem } from "../models";
-
-const isValidUuid = (value: unknown): value is string =>
-  typeof value === "string" &&
-  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value);
+import { isValidUuid } from "../utils/validation";
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);

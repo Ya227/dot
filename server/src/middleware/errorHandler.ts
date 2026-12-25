@@ -26,6 +26,14 @@ const errorHandler = (
   res: Response,
   _next: NextFunction,
 ): void => {
+  if ("type" in err && err.type === "entity.too.large") {
+    res.status(413).json({ message: "Размер запроса превышает 8 МБ" });
+    return;
+  }
+  if ("type" in err && err.type === "entity.parse.failed") {
+    res.status(400).json({ message: "Некорректный JSON" });
+    return;
+  }
   // Если это наша кастомная ошибка — используем её статус
   if (err instanceof AppError) {
     const body: { success: false; message: string; code?: string } = {

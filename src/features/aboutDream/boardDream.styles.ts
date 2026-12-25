@@ -1,5 +1,7 @@
 import styled from "@emotion/styled";
 
+export { CoverImage as PhotoImage } from "../../components/styles/coverImage.styles";
+
 export type ShapeType = "rectangle" | "circle" | "triangle" | "star" | "pentagon" | "none";
 
 const palette = {
@@ -148,63 +150,18 @@ export const BoardArea = styled.div`
   background-size: 22px 22px;
 `;
 
-export const DraggableCard = styled.div<{
-  cardType: string;
-  bgColor?: string;
-  shape: ShapeType;
-}>`
+export const DraggableCard = styled.div`
   position: absolute;
   touch-action: none;
   box-sizing: border-box;
   display: flex;
   flex-direction: column;
-  padding: ${(p) => (p.shape === "none" ? "28px 14px 14px" : "38px 20px 20px")};
-  border: ${(p) =>
-    p.shape === "none" ? "1px dashed rgba(36, 40, 65, 0.18)" : "1px solid rgba(36, 40, 65, 0.07)"};
-  border-radius: ${(p) => (p.shape === "rectangle" || p.shape === "none" ? "12px" : "0")};
-  background: ${(p) => p.bgColor || (p.shape === "none" ? "transparent" : "#FFFFFF")};
-  box-shadow: ${(p) =>
-    p.shape === "rectangle"
-      ? "0 8px 24px rgba(35, 39, 65, 0.10), 0 2px 5px rgba(35, 39, 65, 0.04)"
-      : "none"};
+  padding: 0;
+  border: none;
+  border-radius: 12px;
+  background: transparent;
+  box-shadow: none;
   z-index: 2;
-  transition: box-shadow 0.18s ease;
-  &:hover {
-    box-shadow: ${(p) =>
-      p.shape === "rectangle"
-        ? "0 13px 32px rgba(35, 39, 65, 0.14), 0 3px 8px rgba(35, 39, 65, 0.05)"
-        : "none"};
-  }
-  &::before {
-    content: "";
-    position: absolute;
-    inset: 0;
-    z-index: -1;
-    background: ${(p) => p.bgColor || "#FFFFFF"};
-    clip-path: ${(p) => {
-      switch (p.shape) {
-        case "circle":
-          return "circle(50% at 50% 50%)";
-        case "triangle":
-          return "polygon(50% 0%, 0% 100%, 100% 100%)";
-        case "star":
-          return "polygon(50% 0%, 61% 35%, 98% 35%, 68% 57%, 79% 91%, 50% 70%, 21% 91%, 32% 57%, 2% 35%, 39% 35%)";
-        case "pentagon":
-          return "polygon(50% 0%, 100% 38%, 82% 100%, 18% 100%, 0% 38%)";
-        default:
-          return "none";
-      }
-    }};
-    display: ${(p) => (p.shape === "none" || p.shape === "rectangle" ? "none" : "block")};
-  }
-  ${(p) =>
-    p.shape !== "rectangle" && p.shape !== "none"
-      ? `
-    padding: 48px 34px 30px;
-    border: 0;
-    filter: drop-shadow(0 5px 8px rgba(35, 39, 65, 0.13));
-  `
-      : ""}
 `;
 
 export const CardActions = styled.div`
@@ -453,13 +410,6 @@ export const PhotoContainer = styled.div<{ $bgColor: string }>`
   align-items: center;
   justify-content: center;
   background: ${(p) => p.$bgColor || "#EFEFEF"};
-`;
-
-export const PhotoImage = styled.img`
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  display: block;
 `;
 
 export const PhotoPlaceholder = styled.span`

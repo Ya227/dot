@@ -3,6 +3,7 @@ import express from "express";
 
 import errorHandler from "./middleware/errorHandler";
 import logger from "./middleware/logger";
+import { databaseStatus } from "./models/database";
 import routes from "./routes";
 
 const app = express();
@@ -22,6 +23,13 @@ app.use(
 
 app.use(express.json({ limit: "8mb" }));
 app.use(logger);
+app.get("/api/health", async (_req, res) => {
+  const database = await databaseStatus();
+  res
+    .set("Cache-Control", "no-store")
+    .status(database === "ready" ? 200 : 503)
+    .json({ database });
+});
 app.use("/api", routes);
 app.use(errorHandler);
 

@@ -39,7 +39,9 @@ export const AboutDream: React.FC = () => {
   });
   const [resolvedId, setResolvedId] = useState(id);
   const dreamId = id || resolvedId;
-  const { data: dream, isLoading, error } = useGetDreamQuery(dreamId || "", { skip: !dreamId });
+  const detail = useGetDreamQuery(dreamId || "", { skip: !dreamId });
+  const { error, isLoading } = detail;
+  const dream = detail.isFetching || error ? detail.currentData : detail.data;
 
   const tabParam = searchParams.get("tab");
   const activeTab =
@@ -48,15 +50,19 @@ export const AboutDream: React.FC = () => {
   const [resourcesOpenedForDreamId, setResourcesOpenedForDreamId] = useState<string | null>(
     activeTab === "Ресурсы" && dreamId ? dreamId : null,
   );
+  const [boardDreamId, setBoardDreamId] = useState<string | null>(null);
   const [progressPercentage, setProgressPercentage] = useState<number>(0);
   const [createPlanOpen, setCreatePlanOpen] = useState(false);
   const [editPlanOpen, setEditPlanOpen] = useState(false);
 
   useEffect(() => {
+    setCreatePlanOpen(false);
+    setEditPlanOpen(false);
     if (id) setResolvedId(id);
   }, [id]);
 
   useEffect(() => {
+    if (activeTab === "Доска" && dreamId) setBoardDreamId(dreamId);
     if (activeTab === "Ресурсы" && dreamId) {
       setResourcesOpenedForDreamId(dreamId);
     }
@@ -117,6 +123,29 @@ export const AboutDream: React.FC = () => {
     }
   };
 
+  if (error && !dream) {
+    const missing = typeof error === "object" && "status" in error && error.status === 404;
+    return (
+      <S.DreamPage>
+        <S.BlankTab role="alert">
+          <S.BlankTabTitle>
+            {missing ? "Мечта не найдена" : "Не удалось загрузить мечту"}
+          </S.BlankTabTitle>
+          <S.BlankTabText>
+            {missing ? "Возможно, мечта была удалена." : "Попробуйте обновить страницу."}
+          </S.BlankTabText>
+          {!missing && (
+            <S.PlanActionButton type="button" onClick={() => detail.refetch()}>
+              Повторить
+            </S.PlanActionButton>
+          )}
+          <S.PlanActionButton type="button" onClick={() => navigate("/dashboard")}>
+            К списку мечт
+          </S.PlanActionButton>
+        </S.BlankTab>
+      </S.DreamPage>
+    );
+  }
   return (
     <S.DreamPage>
       <S.DreamHeader>
@@ -152,7 +181,7 @@ export const AboutDream: React.FC = () => {
               </S.DreamTabsBtn>
             ))}
           </S.DreamTabs>
-          {activeTab === "План" && dreamId && (
+          {activeTab === "План" && dreamId && dream && !error && (
             <S.PlanActionButton
               type="button"
               onClick={() =>
@@ -166,6 +195,14 @@ export const AboutDream: React.FC = () => {
       </S.DreamHeader>
 
       <S.DreamContent>
+        {Boolean(error) && (
+          <div role="alert">
+            Не удалось обновить мечту.{" "}
+            <button type="button" onClick={() => detail.refetch()}>
+              Повторить
+            </button>
+          </div>
+        )}
         {activeTab === "План" && dreamId && dream && (
           <PlanDream
             dreamId={dreamId}
@@ -179,14 +216,14 @@ export const AboutDream: React.FC = () => {
           </S.BlankTab>
         )}
 
-        {activeTab === "Доска" && (
+        {dreamId && (activeTab === "Доска" || boardDreamId === dreamId) && (
           <div
             style={{
               width: "100%",
               maxWidth: "none",
               flex: 1,
               minHeight: 0,
-              display: "flex",
+              display: activeTab === "Доска" ? "flex" : "none",
               flexDirection: "column",
             }}
           >
@@ -203,12 +240,7 @@ export const AboutDream: React.FC = () => {
             <S.BlankTabText>Загружаем чат мечты...</S.BlankTabText>
           </S.BlankTab>
         )}
-        {activeTab === "Чат" && Boolean(error) && (
-          <S.BlankTab role="alert">
-            <S.BlankTabTitle>Не удалось загрузить мечту</S.BlankTabTitle>
-            <S.BlankTabText>Попробуйте обновить страницу.</S.BlankTabText>
-          </S.BlankTab>
-        )}
+
         {features.chat && dreamId && dream && (
           <PlanChat
             key={dreamId}
@@ -225,7 +257,7 @@ export const AboutDream: React.FC = () => {
           />
         )}
       </S.DreamContent>
-      {createPlanOpen && dreamId && (
+      {createPlanOpen && dreamId && dream && (
         <CreatePlanDream dreamId={dreamId} onClose={() => setCreatePlanOpen(false)} />
       )}
       {editPlanOpen && dreamId && dream && (

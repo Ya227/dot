@@ -1,6 +1,8 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useMemo, useState } from "react";
 
 import * as S from "./streakCard.styles";
+import { MobileStatsDialog } from "../../components/MobileStatsDialog";
+import { localDate, useCalendar } from "../../services/calendar";
 import { useGetHabitActivityQuery } from "../../services/habitsApi";
 
 interface StreakCardProps {
@@ -26,32 +28,23 @@ export const StreakCard: React.FC<StreakCardProps> = ({
   description,
 }) => {
   const [isMobileOpen, setIsMobileOpen] = useState(false);
-  const range = useMemo(() => {
-    const today = new Date();
-    const start = new Date(today);
-    start.setDate(today.getDate() - 365);
-
-    const format = (date: Date) =>
-      `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(
-        date.getDate(),
-      ).padStart(2, "0")}`;
-
-    return { from: format(start), to: format(today) };
-  }, []);
-
-  const { data: activity, isLoading } = useGetHabitActivityQuery({
-    ...range,
+  const { today } = useCalendar();
+  const start = new Date(today);
+  start.setDate(today.getDate() - 365);
+  const query = useGetHabitActivityQuery({
+    from: localDate(start),
+    to: localDate(today),
     timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
   });
+
+  const activity = query.isFetching ? query.currentData : query.data;
+  const isLoading = query.isLoading || (query.isFetching && !activity);
 
   const calculatedDays = useMemo(() => {
     if (!activity) return 0;
 
     const activeDates = new Map(
-      activity.daily_activity.map((item) => [
-        item.date,
-        item.completion_count > 0,
-      ]),
+      activity.daily_activity.map((item) => [item.date, item.completion_count > 0]),
     );
 
     const cursor = new Date(`${activity.to}T12:00:00`);
@@ -63,10 +56,7 @@ export const StreakCard: React.FC<StreakCardProps> = ({
 
     let streak = 0;
     while (true) {
-      const dateValue =
-        `${cursor.getFullYear()}-${String(cursor.getMonth() + 1).padStart(2, "0")}-${String(
-          cursor.getDate(),
-        ).padStart(2, "0")}`;
+      const dateValue = localDate(cursor);
 
       if (!activeDates.get(dateValue)) break;
       streak += 1;
@@ -85,43 +75,42 @@ export const StreakCard: React.FC<StreakCardProps> = ({
         ? "Хотя бы одна привычка выполнялась каждый день."
         : "Начните с одной выполненной привычки.");
 
-  useEffect(() => {
-    if (!isMobileOpen) return;
-    const handleEscape = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setIsMobileOpen(false);
-    };
-    document.addEventListener("keydown", handleEscape);
-    return () => document.removeEventListener("keydown", handleEscape);
-  }, [isMobileOpen]);
-
-  const cardContent = (
-    <>
-      <S.IconWrapper>
-        <svg
-          width="24"
-          height="24"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="2"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          aria-hidden="true"
-        >
-          <path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z" />
-        </svg>
-      </S.IconWrapper>
-      <S.ContentWrapper>
-        <S.Subtitle>{subtitle}</S.Subtitle>
-        <S.Title>
-          {isLoading && daysCount === undefined
-            ? "..."
-            : `${streakDays} ${getDaysWord(streakDays)} подряд`}
-        </S.Title>
-        <S.Description>{streakDescription}</S.Description>
-      </S.ContentWrapper>
-    </>
-  );
+  const cardContent =
+    query.isError && daysCount === undefined ? (
+      <div role="alert">
+        Не удалось загрузить серию привычек.{" "}
+        <button type="button" onClick={() => query.refetch()}>
+          Повторить
+        </button>
+      </div>
+    ) : (
+      <>
+        <S.IconWrapper>
+          <svg
+            width="24"
+            height="24"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            aria-hidden="true"
+          >
+            <path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z" />
+          </svg>
+        </S.IconWrapper>
+        <S.ContentWrapper>
+          <S.Subtitle>{subtitle}</S.Subtitle>
+          <S.Title>
+            {isLoading && daysCount === undefined
+              ? "..."
+              : `${streakDays} ${getDaysWord(streakDays)} подряд`}
+          </S.Title>
+          <S.Description>{streakDescription}</S.Description>
+        </S.ContentWrapper>
+      </>
+    );
 
   return (
     <>
@@ -145,23 +134,9 @@ export const StreakCard: React.FC<StreakCardProps> = ({
         </svg>
       </S.MobileStreakButton>
       {isMobileOpen && (
-        <S.MobileStreakBackdrop
-          role="presentation"
-          onMouseDown={(event) => {
-            if (event.target === event.currentTarget) setIsMobileOpen(false);
-          }}
-        >
-          <S.MobileStreakDialog role="dialog" aria-modal="true" aria-label="Серия привычек">
-            <S.MobileStreakClose
-              type="button"
-              aria-label="Закрыть"
-              onClick={() => setIsMobileOpen(false)}
-            >
-              ×
-            </S.MobileStreakClose>
-            <S.MobileStreakCard>{cardContent}</S.MobileStreakCard>
-          </S.MobileStreakDialog>
-        </S.MobileStreakBackdrop>
+        <MobileStatsDialog label="Серия привычек" onClose={() => setIsMobileOpen(false)}>
+          <S.MobileStreakCard>{cardContent}</S.MobileStreakCard>
+        </MobileStatsDialog>
       )}
     </>
   );

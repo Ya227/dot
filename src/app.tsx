@@ -13,6 +13,9 @@ import LoginPage from "./pages/login/LoginPage";
 import { NotFound } from "./pages/NotFound.styles";
 import ProfilePage from "./pages/profile/ProfilePage";
 import RegisterPage from "./pages/registration/RegisterPage";
+import { getAccessToken } from "./services/tokenStorage";
+
+const PrivateRoutes = () => (getAccessToken() ? <Outlet /> : <Navigate to="/login" replace />);
 
 const MainLayout = () => (
   <>
@@ -33,14 +36,16 @@ export const App = () => {
       <Routes>
         <Route element={<MainLayout />}>
           <Route path="/" element={<Landing />} />
-          <Route path="/dashboard" element={<Dashboard />} />
-          <Route
-            path="/habits"
-            element={features.habits ? <Habits /> : <Navigate to="/dashboard" replace />}
-          />
-          <Route path="/profile" element={<ProfilePage />} />
-          <Route path="/dreamform" element={<FormDreams />} />
-          <Route path="/aboutDream/:id" element={<AboutDream />} />
+          <Route element={<PrivateRoutes />}>
+            <Route path="/dashboard" element={<Dashboard />} />
+            <Route
+              path="/habits"
+              element={features.habits ? <Habits /> : <Navigate to="/dashboard" replace />}
+            />
+            <Route path="/profile" element={<ProfilePage />} />
+            <Route path="/dreamform" element={<FormDreams />} />
+            <Route path="/aboutDream/:id" element={<AboutDream />} />
+          </Route>
         </Route>
 
         <Route element={<BlankLayout />}>

@@ -1,8 +1,8 @@
 import { createApi } from "@reduxjs/toolkit/query/react";
 
 import { baseQueryWithReauth } from "./baseQueryWithReauth";
+import { redirectToLogin } from "./redirectToLogin";
 import { clearAccessToken } from "./tokenStorage";
-import { appPath } from "../brojs";
 
 export interface User {
   id: string;
@@ -54,7 +54,7 @@ export { getAccessToken, setAccessToken } from "./tokenStorage";
 
 export const clearSessionAndRedirect = () => {
   clearAccessToken();
-  window.location.replace(`${appPath.replace(/\/$/, "")}/login`);
+  redirectToLogin();
 };
 
 export const authApi = createApi({

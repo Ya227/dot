@@ -55,7 +55,17 @@ export const DreamCard: React.FC<DreamCardProps> = ({
       </S.ImageWrapper>
 
       <S.CardContent>
-        <S.Title>{title}</S.Title>
+        <S.Title>
+          <S.OpenDream
+            type="button"
+            onClick={(event) => {
+              event.stopPropagation();
+              handleCardClick();
+            }}
+          >
+            {title}
+          </S.OpenDream>
+        </S.Title>
 
         <S.ProgressSection>
           <S.ProgressHeader>

@@ -78,16 +78,7 @@ export const Landing = () => {
                 )}
               </S.HeroActions>
             </S.HeroCopy>
-            <img
-              src={image}
-              alt="Интерфейс приложения Dot"
-              style={{
-                width: "100%",
-                height: "600px",
-                objectFit: "contain",
-                borderRadius: "20px",
-              }}
-            />
+            <S.HeroImage src={image} alt="Интерфейс приложения Dot" />
           </S.HeroGrid>
         </S.Container>
       </S.HeroSection>

@@ -1,6 +1,8 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useMemo, useState } from "react";
 
 import * as S from "./weekProgress.styles";
+import { MobileStatsDialog } from "../../components/MobileStatsDialog";
+import { localDate, useCalendar } from "../../services/calendar";
 import { useGetHabitActivityQuery } from "../../services/habitsApi";
 
 interface DayStatus {
@@ -21,49 +23,27 @@ export const WeekProgress: React.FC<WeekProgressProps> = ({
   completedStepsText,
 }) => {
   const [isMobileOpen, setIsMobileOpen] = useState(false);
-  const weekRange = useMemo(() => {
-    const today = new Date();
-    today.setHours(12, 0, 0, 0);
-    const monday = new Date(today);
-    const day = today.getDay();
-    monday.setDate(today.getDate() - (day === 0 ? 6 : day - 1));
-    const sunday = new Date(monday);
-    sunday.setDate(monday.getDate() + 6);
-
-    const format = (date: Date) =>
-      `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(
-        date.getDate(),
-      ).padStart(2, "0")}`;
-
-    return { monday, sunday, from: format(monday), to: format(sunday) };
-  }, []);
-
-  const { data: activity, isLoading } = useGetHabitActivityQuery({
-    from: weekRange.from,
-    to: weekRange.to,
+  const { weekRange, monday, sunday, today } = useCalendar();
+  const query = useGetHabitActivityQuery({
+    ...weekRange,
     timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
   });
 
+  const activity = query.isFetching ? query.currentData : query.data;
+  const isLoading = query.isLoading || (query.isFetching && !activity);
+
   const calculated = useMemo(() => {
     const activityByDate = new Map(
-      (activity?.daily_activity ?? []).map((item) => [
-        item.date,
-        item.completion_count > 0,
-      ]),
+      (activity?.daily_activity ?? []).map((item) => [item.date, item.completion_count > 0]),
     );
-    const today = new Date();
-    today.setHours(12, 0, 0, 0);
 
     const labels = ["П", "В", "С", "Ч", "П", "С", "В"];
     const calculatedDays: DayStatus[] = [];
 
     for (let index = 0; index < 7; index += 1) {
-      const date = new Date(weekRange.monday);
-      date.setDate(weekRange.monday.getDate() + index);
-      const dateValue =
-        `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(
-          date.getDate(),
-        ).padStart(2, "0")}`;
+      const date = new Date(monday);
+      date.setDate(monday.getDate() + index);
+      const dateValue = localDate(date);
       const isToday =
         date.getFullYear() === today.getFullYear() &&
         date.getMonth() === today.getMonth() &&
@@ -72,17 +52,13 @@ export const WeekProgress: React.FC<WeekProgressProps> = ({
       calculatedDays.push({
         day: labels[index],
         dateNum: date.getDate(),
-        status: activityByDate.get(dateValue)
-          ? "completed"
-          : isToday
-            ? "active"
-            : "pending",
+        status: activityByDate.get(dateValue) ? "completed" : isToday ? "active" : "pending",
       });
     }
 
     const completedCount = calculatedDays.filter((item) => item.status === "completed").length;
     return { days: calculatedDays, completedCount };
-  }, [activity, weekRange]);
+  }, [activity, monday, today]);
 
   const getDaysText = (count: number): string => {
     const mod10 = count % 10;
@@ -94,16 +70,14 @@ export const WeekProgress: React.FC<WeekProgressProps> = ({
   };
 
   const displayDays = days ?? calculated.days;
-  const completedCount = completedStepsText
-    ? null
-    : calculated.completedCount;
+  const completedCount = completedStepsText ? null : calculated.completedCount;
   const displayDateRange =
     dateRange ??
     (() => {
-      const startMonth = weekRange.monday.toLocaleDateString("ru-RU", { month: "short" });
-      const endMonth = weekRange.sunday.toLocaleDateString("ru-RU", { month: "short" });
-      const start = weekRange.monday.getDate();
-      const end = weekRange.sunday.getDate();
+      const startMonth = monday.toLocaleDateString("ru-RU", { month: "short" });
+      const endMonth = sunday.toLocaleDateString("ru-RU", { month: "short" });
+      const start = monday.getDate();
+      const end = sunday.getDate();
       return startMonth === endMonth
         ? `${start}-${end} ${startMonth}`
         : `${start} ${startMonth} - ${end} ${endMonth}`;
@@ -114,58 +88,60 @@ export const WeekProgress: React.FC<WeekProgressProps> = ({
       ? "Загружаем активность..."
       : `${completedCount} ${getDaysText(completedCount ?? 0)} из 7 дней`);
 
-  useEffect(() => {
-    if (!isMobileOpen) return;
-    const handleEscape = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setIsMobileOpen(false);
-    };
-    document.addEventListener("keydown", handleEscape);
-    return () => document.removeEventListener("keydown", handleEscape);
-  }, [isMobileOpen]);
+  const cardContent =
+    query.isError && days === undefined ? (
+      <div role="alert">
+        Не удалось загрузить активность за неделю.{" "}
+        <button type="button" onClick={() => query.refetch()}>
+          Повторить
+        </button>
+      </div>
+    ) : (
+      <>
+        <S.HeaderRow>
+          <S.Title>Эта неделя</S.Title>
+          <S.DateRange>{displayDateRange}</S.DateRange>
+        </S.HeaderRow>
 
-  const cardContent = (
-    <>
-      <S.HeaderRow>
-        <S.Title>Эта неделя</S.Title>
-        <S.DateRange>{displayDateRange}</S.DateRange>
-      </S.HeaderRow>
+        <S.DaysGrid>
+          {displayDays.map((item, index) => (
+            <S.DayItem key={index}>
+              <S.DayLabel>{item.day}</S.DayLabel>
+              <S.DayCircle
+                completed={item.status === "completed"}
+                active={item.status === "active"}
+              >
+                {item.status === "completed" ? (
+                  <svg viewBox="0 0 24 24" fill="none" strokeLinecap="round" strokeLinejoin="round">
+                    <polyline points="20 6 9 17 4 12" />
+                  </svg>
+                ) : (
+                  item.dateNum
+                )}
+              </S.DayCircle>
+            </S.DayItem>
+          ))}
+        </S.DaysGrid>
 
-      <S.DaysGrid>
-        {displayDays.map((item, index) => (
-          <S.DayItem key={index}>
-            <S.DayLabel>{item.day}</S.DayLabel>
-            <S.DayCircle completed={item.status === "completed"} active={item.status === "active"}>
-              {item.status === "completed" ? (
-                <svg viewBox="0 0 24 24" fill="none" strokeLinecap="round" strokeLinejoin="round">
-                  <polyline points="20 6 9 17 4 12" />
-                </svg>
-              ) : (
-                item.dateNum
-              )}
-            </S.DayCircle>
-          </S.DayItem>
-        ))}
-      </S.DaysGrid>
+        <S.Divider />
 
-      <S.Divider />
-
-      <S.FooterInfo>
-        <S.StepsTitle>
-          <svg
-            viewBox="0 0 24 24"
-            fill="none"
-            strokeWidth="2.5"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          >
-            <polyline points="23 6 13.5 15.5 8.5 10.5 1 18" />
-            <polyline points="17 6 23 6 23 12" />
-          </svg>
-          <span>{displayCompletedText}</span>
-        </S.StepsTitle>
-      </S.FooterInfo>
-    </>
-  );
+        <S.FooterInfo>
+          <S.StepsTitle>
+            <svg
+              viewBox="0 0 24 24"
+              fill="none"
+              strokeWidth="2.5"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            >
+              <polyline points="23 6 13.5 15.5 8.5 10.5 1 18" />
+              <polyline points="17 6 23 6 23 12" />
+            </svg>
+            <span>{displayCompletedText}</span>
+          </S.StepsTitle>
+        </S.FooterInfo>
+      </>
+    );
 
   return (
     <>
@@ -191,23 +167,9 @@ export const WeekProgress: React.FC<WeekProgressProps> = ({
         </svg>
       </S.MobileWeekButton>
       {isMobileOpen && (
-        <S.MobileWeekBackdrop
-          role="presentation"
-          onMouseDown={(event) => {
-            if (event.target === event.currentTarget) setIsMobileOpen(false);
-          }}
-        >
-          <S.MobileWeekDialog role="dialog" aria-modal="true" aria-label="Прогресс за неделю">
-            <S.MobileWeekClose
-              type="button"
-              aria-label="Закрыть"
-              onClick={() => setIsMobileOpen(false)}
-            >
-              ×
-            </S.MobileWeekClose>
-            <S.MobileWeekCard>{cardContent}</S.MobileWeekCard>
-          </S.MobileWeekDialog>
-        </S.MobileWeekBackdrop>
+        <MobileStatsDialog label="Прогресс за неделю" onClose={() => setIsMobileOpen(false)}>
+          <S.MobileWeekCard>{cardContent}</S.MobileWeekCard>
+        </MobileStatsDialog>
       )}
     </>
   );
