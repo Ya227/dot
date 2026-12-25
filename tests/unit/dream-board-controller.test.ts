@@ -1,4 +1,4 @@
-const { beforeEach, describe, expect, it } = require("@jest/globals");
+import { beforeEach, describe, expect, it, jest } from "@jest/globals";
 
 jest.mock("../../server/src/models", () => ({
   DreamBoardModel: {
@@ -7,12 +7,16 @@ jest.mock("../../server/src/models", () => ({
   },
 }));
 
-const { DreamBoardController } = require("../../server/src/controllers/DreamBoardController");
-const { DreamBoardModel } = require("../../server/src/models");
+import { DreamBoardController } from "../../server/src/controllers/DreamBoardController";
+import { DreamBoardModel } from "../../server/src/models";
+
+import type { AuthRequest } from "../../server/src/middleware/auth";
+import type { IDreamBoardItem } from "../../server/src/models/DreamBoard";
+import type { Response } from "express";
 
 const dreamId = "00000000-0000-4000-8000-000000000701";
 const userId = "00000000-0000-4000-8000-000000000702";
-const item = {
+const item: IDreamBoardItem = {
   id: "note-1",
   type: "sticker",
   content: "Текст мечты",
@@ -32,21 +36,24 @@ function mockResponse() {
   return response;
 }
 
-const request = (body = { items: [item] }) => ({
-  params: { id: dreamId },
-  user: { id: userId },
-  body,
-});
+const request = (body: unknown = { items: [item] }): AuthRequest =>
+  ({
+    params: { id: dreamId },
+    user: { id: userId },
+    body,
+  }) as unknown as AuthRequest;
 
 describe("Доска мечты", () => {
-  beforeEach(() => jest.resetAllMocks());
+  beforeEach(() => {
+    jest.resetAllMocks();
+  });
 
   it("возвращает доску только для владельца мечты", async () => {
     const board = { items: [item], isSaved: true };
-    DreamBoardModel.findByDreamForUser.mockResolvedValue(board);
+    jest.mocked(DreamBoardModel.findByDreamForUser).mockResolvedValue(board);
     const response = mockResponse();
 
-    await DreamBoardController.getBoard(request(), response);
+    await DreamBoardController.getBoard(request(), response as unknown as Response);
 
     expect(DreamBoardModel.findByDreamForUser).toHaveBeenCalledWith(dreamId, userId);
     expect(response.status).toHaveBeenCalledWith(200);
@@ -55,10 +62,10 @@ describe("Доска мечты", () => {
 
   it("сохраняет текст, цвета и координаты карточек доски", async () => {
     const board = { items: [item], isSaved: true };
-    DreamBoardModel.replaceForUser.mockResolvedValue(board);
+    jest.mocked(DreamBoardModel.replaceForUser).mockResolvedValue(board);
     const response = mockResponse();
 
-    await DreamBoardController.saveBoard(request(), response);
+    await DreamBoardController.saveBoard(request(), response as unknown as Response);
 
     expect(DreamBoardModel.replaceForUser).toHaveBeenCalledWith(dreamId, userId, [item]);
     expect(response.status).toHaveBeenCalledWith(200);
@@ -66,10 +73,10 @@ describe("Доска мечты", () => {
   });
 
   it("разрешает сохранить пустую доску", async () => {
-    DreamBoardModel.replaceForUser.mockResolvedValue({ items: [], isSaved: true });
+    jest.mocked(DreamBoardModel.replaceForUser).mockResolvedValue({ items: [], isSaved: true });
     const response = mockResponse();
 
-    await DreamBoardController.saveBoard(request({ items: [] }), response);
+    await DreamBoardController.saveBoard(request({ items: [] }), response as unknown as Response);
 
     expect(DreamBoardModel.replaceForUser).toHaveBeenCalledWith(dreamId, userId, []);
     expect(response.status).toHaveBeenCalledWith(200);
@@ -78,21 +85,24 @@ describe("Доска мечты", () => {
   it.each([
     ["дублирующиеся идентификаторы карточек", { items: [item, item] }],
     ["некорректные координаты", { items: [{ ...item, x: Number.NaN }] }],
-    ["некорректные данные изображения", { items: [{ ...item, type: "photo", content: "raw-image" }] }],
-  ])("отклоняет %s до записи в базу", async (_description, body) => {
+    [
+      "некорректные данные изображения",
+      { items: [{ ...item, type: "photo", content: "raw-image" }] },
+    ],
+  ])("отклоняет %s до записи в базу данных", async (_description, body) => {
     const response = mockResponse();
 
-    await DreamBoardController.saveBoard(request(body), response);
+    await DreamBoardController.saveBoard(request(body), response as unknown as Response);
 
     expect(response.status).toHaveBeenCalledWith(400);
     expect(DreamBoardModel.replaceForUser).not.toHaveBeenCalled();
   });
 
   it("возвращает 404, если мечта не принадлежит пользователю", async () => {
-    DreamBoardModel.replaceForUser.mockResolvedValue(undefined);
+    jest.mocked(DreamBoardModel.replaceForUser).mockResolvedValue(undefined);
     const response = mockResponse();
 
-    await DreamBoardController.saveBoard(request(), response);
+    await DreamBoardController.saveBoard(request(), response as unknown as Response);
 
     expect(response.status).toHaveBeenCalledWith(404);
   });

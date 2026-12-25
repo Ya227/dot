@@ -133,7 +133,7 @@ const formData: DreamFormData = {
   dream_status: "not_started",
 };
 
-describe("Dashboard", () => {
+describe("Главная страница пользователя", () => {
   beforeEach(() => {
     jest.clearAllMocks();
     mockDeleteUnwrap.mockResolvedValue(undefined);
@@ -211,7 +211,7 @@ describe("Dashboard", () => {
     expect(screen.getByRole("alert")).toHaveTextContent("Сервер недоступен");
   });
 
-  it("показывает пустое состояние и берет имя из email", () => {
+  it("показывает пустой список мечт и берёт имя из адреса почты", () => {
     setDashboardState({ user: { email: "anna@example.com" } });
 
     renderDashboard();
@@ -221,7 +221,7 @@ describe("Dashboard", () => {
     expect(screen.getByTestId("active-dreams-count")).toHaveTextContent("0");
   });
 
-  it("отображает карточки и передает пользователю имя и количество мечт", () => {
+  it("показывает карточки мечт, имя пользователя и количество мечт", () => {
     setDashboardState({
       dreams: [dreamOne, dreamTwo],
       user: { email: "anna@example.com", first_name: "  Анна  " },
@@ -249,7 +249,7 @@ describe("Dashboard", () => {
     expect(screen.getByTestId("dream-1-status")).toHaveTextContent("active");
   });
 
-  it("переходит на форму создания мечты из welcome banner", () => {
+  it("открывает форму создания мечты по кнопке в приветствии", () => {
     renderDashboard();
 
     fireEvent.click(screen.getByRole("button", { name: "Новая мечта" }));
@@ -266,7 +266,7 @@ describe("Dashboard", () => {
     expect(screen.getByTestId("current-path")).toHaveTextContent("/aboutDream/dream-1");
   });
 
-  it("открывает форму редактирования выбранной мечты и закрывает ее через onCancel", () => {
+  it("открывает форму редактирования выбранной мечты и закрывает её при отмене", () => {
     setDashboardState({ dreams: [dreamOne] });
     renderDashboard();
 
@@ -289,7 +289,7 @@ describe("Dashboard", () => {
     expect(screen.queryByRole("dialog", { name: "Редактирование мечты" })).not.toBeInTheDocument();
   });
 
-  it("открывает подтверждение удаления, а кнопка отмены закрывает его", () => {
+  it("открывает окно подтверждения удаления и закрывает его при отмене", () => {
     setDashboardState({ dreams: [dreamOne] });
     renderDashboard();
 

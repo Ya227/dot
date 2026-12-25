@@ -1,6 +1,11 @@
-import "@testing-library/jest-dom/jest-globals";
+import { TextDecoder, TextEncoder } from "node:util";
+
+import type { ReactNode } from "react";
+
 import { afterEach, beforeEach, describe, expect, it, jest } from "@jest/globals";
-import { TextEncoder, TextDecoder } from "node:util";
+import "@testing-library/jest-dom/jest-globals";
+import { render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 
 if (typeof global.TextEncoder === "undefined") {
   global.TextEncoder = TextEncoder;
@@ -12,10 +17,6 @@ if (!HTMLFormElement.prototype.requestSubmit) {
     this.dispatchEvent(new Event("submit", { cancelable: true, bubbles: true }));
   };
 }
-
-import React from "react";
-import { render, screen, waitFor } from "@testing-library/react";
-import userEvent from "@testing-library/user-event";
 
 import { RegisterPage } from "../../src/pages/registration/RegisterPage";
 import { mockNavigate, createAuthApiMock } from "../mocks/api";
@@ -32,9 +33,7 @@ jest.mock("../../src/services/dreamsApi", () => ({
 }));
 
 jest.mock("react-router-dom", () => ({
-  Link: ({ to, children }: { to: string; children: React.ReactNode }) => (
-    <a href={to}>{children}</a>
-  ),
+  Link: ({ to, children }: { to: string; children: ReactNode }) => <a href={to}>{children}</a>,
   useNavigate: () => mockNavigate,
 }));
 
@@ -53,8 +52,8 @@ afterEach(() => {
   jest.clearAllMocks();
 });
 
-describe("RegisterPage", () => {
-  it("рендерит заголовок и поля", () => {
+describe("Регистрация", () => {
+  it("показывает заголовок и поля формы регистрации", () => {
     render(<RegisterPage />);
     expect(screen.getByText("Создать аккаунт")).toBeInTheDocument();
     expect(screen.getByLabelText("Имя")).toBeInTheDocument();
@@ -64,68 +63,44 @@ describe("RegisterPage", () => {
     expect(screen.getByLabelText("Повторите пароль")).toBeInTheDocument();
   });
 
-  it("показывает ошибки валидации при пустой отправке", async () => {
+  it("показывает ошибки обязательных полей при отправке пустой формы", async () => {
     render(<RegisterPage />);
-    await userEvent.click(
-      screen.getByRole("button", { name: "Зарегистрироваться" })
-    );
+    await userEvent.click(screen.getByRole("button", { name: "Зарегистрироваться" }));
     const alerts = await screen.findAllByRole("alert");
     const texts = alerts.map((el) => el.textContent);
     expect(texts).toEqual(
-      expect.arrayContaining([
-        "Введите email",
-        "Введите пароль",
-        "Повторите пароль",
-      ])
+      expect.arrayContaining(["Введите email", "Введите пароль", "Повторите пароль"]),
     );
   });
 
-  it("валидирует формат email", async () => {
+  it("сообщает о неверном формате электронной почты", async () => {
     render(<RegisterPage />);
     await userEvent.type(screen.getByLabelText("Email"), "bad-email");
     await userEvent.type(screen.getByLabelText("Пароль"), "password123");
-    await userEvent.type(
-      screen.getByLabelText("Повторите пароль"),
-      "password123"
-    );
-    await userEvent.click(
-      screen.getByRole("button", { name: "Зарегистрироваться" })
-    );
-    expect(
-      await screen.findByText("Некорректный формат email")
-    ).toBeInTheDocument();
+    await userEvent.type(screen.getByLabelText("Повторите пароль"), "password123");
+    await userEvent.click(screen.getByRole("button", { name: "Зарегистрироваться" }));
+    expect(await screen.findByText("Некорректный формат email")).toBeInTheDocument();
   });
 
-  it("валидирует длину пароля (меньше 8 байт)", async () => {
+  it("отклоняет пароль короче 8 байт", async () => {
     render(<RegisterPage />);
     await userEvent.type(screen.getByLabelText("Email"), "a@b.co");
     await userEvent.type(screen.getByLabelText("Пароль"), "short");
     await userEvent.type(screen.getByLabelText("Повторите пароль"), "short");
-    await userEvent.click(
-      screen.getByRole("button", { name: "Зарегистрироваться" })
-    );
-    expect(
-      await screen.findByText("Пароль должен быть от 8 до 72 байт")
-    ).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Зарегистрироваться" }));
+    expect(await screen.findByText("Пароль должен быть от 8 до 72 байт")).toBeInTheDocument();
   });
 
-  it("валидирует несовпадение паролей", async () => {
+  it("сообщает о несовпадении паролей", async () => {
     render(<RegisterPage />);
     await userEvent.type(screen.getByLabelText("Email"), "a@b.co");
     await userEvent.type(screen.getByLabelText("Пароль"), "password123");
-    await userEvent.type(
-      screen.getByLabelText("Повторите пароль"),
-      "different123"
-    );
-    await userEvent.click(
-      screen.getByRole("button", { name: "Зарегистрироваться" })
-    );
-    expect(
-      await screen.findByText("Пароли не совпадают")
-    ).toBeInTheDocument();
+    await userEvent.type(screen.getByLabelText("Повторите пароль"), "different123");
+    await userEvent.click(screen.getByRole("button", { name: "Зарегистрироваться" }));
+    expect(await screen.findByText("Пароли не совпадают")).toBeInTheDocument();
   });
 
-  it("успешная регистрация: вызывает register, сохраняет токен и редиректит", async () => {
+  it("сохраняет токен и открывает список мечт после регистрации", async () => {
     const register = jest.fn().mockReturnValue({
       unwrap: () => Promise.resolve({ token: "newtoken" }),
     });
@@ -136,13 +111,8 @@ describe("RegisterPage", () => {
     await userEvent.type(screen.getByLabelText("Фамилия"), "Иванова");
     await userEvent.type(screen.getByLabelText("Email"), "anna@example.com");
     await userEvent.type(screen.getByLabelText("Пароль"), "password123");
-    await userEvent.type(
-      screen.getByLabelText("Повторите пароль"),
-      "password123"
-    );
-    await userEvent.click(
-      screen.getByRole("button", { name: "Зарегистрироваться" })
-    );
+    await userEvent.type(screen.getByLabelText("Повторите пароль"), "password123");
+    await userEvent.click(screen.getByRole("button", { name: "Зарегистрироваться" }));
 
     await waitFor(() => {
       expect(register).toHaveBeenCalledWith({
@@ -156,7 +126,7 @@ describe("RegisterPage", () => {
     expect(mockNavigate).toHaveBeenCalledWith("/dashboard");
   });
 
-  it("отправляет undefined для пустых имени/фамилии", async () => {
+  it("разрешает регистрацию без имени и фамилии", async () => {
     const register = jest.fn().mockReturnValue({
       unwrap: () => Promise.resolve({ token: "t" }),
     });
@@ -165,13 +135,8 @@ describe("RegisterPage", () => {
     render(<RegisterPage />);
     await userEvent.type(screen.getByLabelText("Email"), "a@b.co");
     await userEvent.type(screen.getByLabelText("Пароль"), "password123");
-    await userEvent.type(
-      screen.getByLabelText("Повторите пароль"),
-      "password123"
-    );
-    await userEvent.click(
-      screen.getByRole("button", { name: "Зарегистрироваться" })
-    );
+    await userEvent.type(screen.getByLabelText("Повторите пароль"), "password123");
+    await userEvent.click(screen.getByRole("button", { name: "Зарегистрироваться" }));
 
     await waitFor(() => {
       expect(register).toHaveBeenCalledWith({
@@ -183,7 +148,7 @@ describe("RegisterPage", () => {
     });
   });
 
-  it("показывает 'Этот email уже зарегистрирован' при 409", async () => {
+  it("сообщает, что адрес почты уже зарегистрирован, при ответе 409", async () => {
     const register = jest.fn().mockReturnValue({
       unwrap: () => Promise.reject({ status: 409 }),
     });
@@ -192,21 +157,14 @@ describe("RegisterPage", () => {
     render(<RegisterPage />);
     await userEvent.type(screen.getByLabelText("Email"), "taken@example.com");
     await userEvent.type(screen.getByLabelText("Пароль"), "password123");
-    await userEvent.type(
-      screen.getByLabelText("Повторите пароль"),
-      "password123"
-    );
-    await userEvent.click(
-      screen.getByRole("button", { name: "Зарегистрироваться" })
-    );
+    await userEvent.type(screen.getByLabelText("Повторите пароль"), "password123");
+    await userEvent.click(screen.getByRole("button", { name: "Зарегистрироваться" }));
 
-    expect(
-      await screen.findByText("Этот email уже зарегистрирован")
-    ).toBeInTheDocument();
+    expect(await screen.findByText("Этот email уже зарегистрирован")).toBeInTheDocument();
     expect(mockNavigate).not.toHaveBeenCalled();
   });
 
-  it("показывает fallback-ошибку при 500", async () => {
+  it("показывает сообщение по умолчанию при ошибке сервера 500", async () => {
     const register = jest.fn().mockReturnValue({
       unwrap: () => Promise.reject({ status: 500 }),
     });
@@ -215,28 +173,19 @@ describe("RegisterPage", () => {
     render(<RegisterPage />);
     await userEvent.type(screen.getByLabelText("Email"), "a@b.co");
     await userEvent.type(screen.getByLabelText("Пароль"), "password123");
-    await userEvent.type(
-      screen.getByLabelText("Повторите пароль"),
-      "password123"
-    );
-    await userEvent.click(
-      screen.getByRole("button", { name: "Зарегистрироваться" })
-    );
+    await userEvent.type(screen.getByLabelText("Повторите пароль"), "password123");
+    await userEvent.click(screen.getByRole("button", { name: "Зарегистрироваться" }));
 
-    expect(
-      await screen.findByText("Не удалось зарегистрироваться")
-    ).toBeInTheDocument();
+    expect(await screen.findByText("Не удалось зарегистрироваться")).toBeInTheDocument();
   });
 
-  it("показывает состояние загрузки на кнопке", () => {
+  it("показывает загрузку на кнопке регистрации", () => {
     mockApi.useRegisterMutation.mockReturnValue([jest.fn(), { isLoading: true }]);
     render(<RegisterPage />);
-    expect(
-      screen.getByRole("button", { name: "Регистрация..." })
-    ).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Регистрация..." })).toBeDisabled();
   });
 
-  it("рендерит ссылку на вход", () => {
+  it("показывает ссылку на вход", () => {
     render(<RegisterPage />);
     const link = screen.getByRole("link", { name: /Войти/i });
     expect(link).toHaveAttribute("href", "/login");

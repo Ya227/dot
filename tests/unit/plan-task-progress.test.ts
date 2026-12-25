@@ -1,23 +1,25 @@
-const { beforeEach, describe, expect, it } = require("@jest/globals");
+import { beforeEach, describe, expect, it, jest } from "@jest/globals";
 
 jest.mock("../../server/src/models/database", () => ({
   __esModule: true,
   default: { connect: jest.fn() },
 }));
 
-const pool = require("../../server/src/models/database").default;
-const { PlanTaskModel } = require("../../server/src/models/PlanTask");
+import pool from "../../server/src/models/database";
+import { PlanTaskModel } from "../../server/src/models/PlanTask";
 
 const userId = "00000000-0000-4000-8000-000000000401";
 const dreamId = "00000000-0000-4000-8000-000000000402";
 const stageId = "00000000-0000-4000-8000-000000000403";
 const taskId = "00000000-0000-4000-8000-000000000404";
+const mockPoolConnect = jest.mocked(pool.connect);
+type ConnectResult = Parameters<typeof mockPoolConnect.mockResolvedValue>[0];
 
 function mockTransaction({ completed = true, taskExists = true, stageUpdated = true } = {}) {
   const task = { id: taskId, stage_id: stageId, is_completed: completed };
   const client = {
     release: jest.fn(),
-    query: jest.fn(async (sql) => {
+    query: jest.fn(async (sql: string, _values?: unknown[]) => {
       if (["BEGIN", "COMMIT", "ROLLBACK"].includes(sql)) return { rows: [] };
       if (sql.includes("SELECT pt.stage_id, ps.dream_id"))
         return { rows: taskExists ? [{ stage_id: stageId, dream_id: dreamId }] : [] };
@@ -28,16 +30,21 @@ function mockTransaction({ completed = true, taskExists = true, stageUpdated = t
       throw new Error(`Unexpected SQL statement: ${sql}`);
     }),
   };
-  pool.connect.mockResolvedValue(client);
+  mockPoolConnect.mockResolvedValue(client as unknown as ConnectResult);
   return { client, task };
 }
 
-describe("Обновление прогресса задач", () => {
-  beforeEach(() => jest.resetAllMocks());
+describe("Прогресс по задачам плана", () => {
+  beforeEach(() => {
+    jest.resetAllMocks();
+  });
 
-  it.each([true, false])(
-    "обновляет задачу с is_completed=%s, этап и мечту в одной транзакции",
-    async (completed) => {
+  it.each([
+    ["отмечает задачу выполненной", true],
+    ["снимает отметку о выполнении задачи", false],
+  ] as const)(
+    "%s и пересчитывает прогресс этапа и мечты в одной транзакции",
+    async (_, completed) => {
       const { client, task } = mockTransaction({ completed });
       await expect(
         PlanTaskModel.updateById(taskId, userId, { is_completed: completed }),

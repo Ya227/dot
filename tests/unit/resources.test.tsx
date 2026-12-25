@@ -7,29 +7,36 @@ import { render, screen } from "@testing-library/react";
 
 import { Resources } from "../../src/features/aboutDream/Resources";
 
-describe("Resources", () => {
+jest.mock("../../src/features/aboutDream/resources/catalogs", () => ({
+  ...jest.requireActual<typeof import("../../src/features/aboutDream/resources/catalogs")>(
+    "../../src/features/aboutDream/resources/catalogs",
+  ),
+  searchWildberries: async () => {
+    throw new Error("HTTP 503");
+  },
+  searchFakeStore: async () => [],
+  searchMakeup: async () => [],
+}));
+
+describe("Поиск товаров для мечты", () => {
   afterEach(() => {
     jest.restoreAllMocks();
   });
 
-  it("показывает ссылки Wildberries и Ozon под заголовком и чертой", async () => {
+  it("оставляет ссылки на поиск товаров по мечте при сбое каталога", async () => {
     jest.spyOn(console, "warn").mockImplementation(() => {});
-
-    render(<Resources dreamTitle="Новый велосипед" visible />);
-
-    const header = screen.getByRole("heading", {
-      name: "Товары для осуществления вашей мечты",
-    }).parentElement?.parentElement;
-    const wildberriesLink = screen.getByRole("link", { name: "Искать на Wildberries" });
-    const ozonLink = screen.getByRole("link", { name: "Искать на Ozon" });
-    const resourcesContainer = wildberriesLink.parentElement?.parentElement;
-
-    expect(ozonLink.parentElement).toBe(wildberriesLink.parentElement);
-    expect(resourcesContainer?.firstElementChild).toBe(header);
-    expect(resourcesContainer?.children[1]).toBe(wildberriesLink.parentElement);
+    jest.spyOn(console, "error").mockImplementation(() => {});
+    render(<Resources dreamTitle="Хочу купить новый велосипед" visible />);
 
     await screen.findByText(/Не удалось загрузить карточки товаров/);
-    expect(resourcesContainer?.firstElementChild).toBe(header);
-    expect(resourcesContainer?.children[1]).toBe(wildberriesLink.parentElement);
+    const query = encodeURIComponent("новый велосипед");
+    expect(screen.getByRole("link", { name: "Искать на Wildberries" })).toHaveAttribute(
+      "href",
+      `https://www.wildberries.ru/catalog/0/search.aspx?search=${query}`,
+    );
+    expect(screen.getByRole("link", { name: "Искать на Ozon" })).toHaveAttribute(
+      "href",
+      `https://www.ozon.ru/search/?text=${query}`,
+    );
   });
 });

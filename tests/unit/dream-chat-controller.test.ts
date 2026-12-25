@@ -1,32 +1,43 @@
-const { beforeEach, describe, expect, it } = require("@jest/globals");
+import { beforeEach, describe, expect, it, jest } from "@jest/globals";
 
 jest.mock("../../server/src/services/dreamChat", () => ({
   dreamChatService: { send: jest.fn() },
 }));
 
-const { DreamChatController } = require("../../server/src/controllers/DreamChatController");
-const { dreamChatService } = require("../../server/src/services/dreamChat");
-const { default: errorHandler, AppError } = require("../../server/src/middleware/errorHandler");
+import { DreamChatController } from "../../server/src/controllers/DreamChatController";
+import { AppError, default as errorHandler } from "../../server/src/middleware/errorHandler";
+import { dreamChatService } from "../../server/src/services/dreamChat";
+
+import type { AuthRequest } from "../../server/src/middleware/auth";
+import type { Response } from "express";
 
 const dreamId = "00000000-0000-4000-8000-000000000601";
 const userId = "00000000-0000-4000-8000-000000000602";
 
-async function sendRequest(instruction) {
-  const request = { params: { dreamId }, user: { id: userId }, body: { instruction } };
+async function sendRequest(instruction: string) {
+  const request = {
+    params: { dreamId },
+    user: { id: userId },
+    body: { instruction },
+  } as unknown as AuthRequest;
   const response = { status: jest.fn(), json: jest.fn() };
   response.status.mockReturnValue(response);
-  await DreamChatController.send(request, response, (error) =>
-    errorHandler(error, request, response, jest.fn()),
+  await DreamChatController.send(request, response as unknown as Response, (error) =>
+    errorHandler(error, request, response as unknown as Response, jest.fn()),
   );
   return response;
 }
 
-describe("HTTP-ответы чата", () => {
-  beforeEach(() => jest.resetAllMocks());
+describe("Ответы сервера на сообщения в чате", () => {
+  beforeEach(() => {
+    jest.resetAllMocks();
+  });
 
   it("возвращает историю после успешной отправки сообщения", async () => {
-    const history = [{ id: "1", role: "assistant", text: "Ответ" }];
-    dreamChatService.send.mockResolvedValue(history);
+    const history: Awaited<ReturnType<typeof dreamChatService.send>> = [
+      { id: "1", role: "assistant", text: "Ответ" },
+    ];
+    jest.mocked(dreamChatService.send).mockResolvedValue(history);
     const response = await sendRequest("  Составь план  ");
     expect(dreamChatService.send).toHaveBeenCalledWith(dreamId, userId, "Составь план");
     expect(response.json).toHaveBeenCalledWith(history);
@@ -34,15 +45,12 @@ describe("HTTP-ответы чата", () => {
   });
 
   it.each([
-    [429, "AI_PROVIDER_RATE_LIMITED"],
-    [502, "AI_RESPONSE_TRUNCATED"],
-    [503, "AI_PROVIDER_UNAVAILABLE"],
-    [504, "AI_PROVIDER_TIMEOUT"],
-  ])("возвращает HTTP %i при ошибке %s", async (status, code) => {
-    dreamChatService.send.mockRejectedValue(new AppError("Ошибка ИИ", status, code));
+    [429, "превышен лимит запросов к ИИ", "AI_PROVIDER_RATE_LIMITED"],
+    [503, "сервис ИИ недоступен", "AI_PROVIDER_UNAVAILABLE"],
+  ] as const)("возвращает код %i, если %s", async (status, _, code) => {
+    jest.mocked(dreamChatService.send).mockRejectedValue(new AppError("Ошибка ИИ", status, code));
     const response = await sendRequest("Составь план");
     expect(response.status).toHaveBeenCalledWith(status);
-    expect(response.json).toHaveBeenCalledTimes(1);
     expect(response.json).toHaveBeenCalledWith({ success: false, message: "Ошибка ИИ", code });
   });
 

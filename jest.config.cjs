@@ -1,4 +1,4 @@
-// Markdown packages use ESM, while the Jest tests use CommonJS.
+// Jest запускает тесты в CommonJS, поэтому Babel преобразует эти зависимости из ESM.
 const markdownModules = [
   "@brojs/cli",
   "react-markdown",
@@ -35,68 +35,29 @@ const markdownModules = [
   "zwitch",
 ].join("|");
 
+const sharedOptions = {
+  setupFiles: ["<rootDir>/tests/brojs-setup.ts"],
+  transform: { "^.+\\.[jt]sx?$": "babel-jest" },
+  transformIgnorePatterns: [`/node_modules/(?!(${markdownModules})/)`],
+};
+
 module.exports = {
   maxWorkers: 4,
   projects: [
     {
-      displayName: "frontend",
-      setupFiles: ["<rootDir>/tests/brojs-setup.js"],
+      ...sharedOptions,
+      displayName: "ui",
       testEnvironment: "jsdom",
-      testMatch: [
-        "<rootDir>/tests/unit/api-base-url.test.js",
-        "<rootDir>/tests/unit/app-routes.test.tsx",
-        "<rootDir>/tests/unit/brojs.test.tsx",
-        "<rootDir>/tests/unit/base-query-reauth.test.js",
-        "<rootDir>/tests/unit/create-dream-form.test.tsx",
-        "<rootDir>/tests/unit/create-habit-form.test.tsx",
-        "<rootDir>/tests/unit/custom-calendar.test.tsx",
-        "<rootDir>/tests/unit/custom-selector.test.tsx",
-        "<rootDir>/tests/unit/dashboard.test.tsx",
-        "<rootDir>/tests/unit/dream-card.test.tsx",
-        "<rootDir>/tests/unit/dreamform.test.tsx",
-        "<rootDir>/tests/unit/dreams-api.test.ts",
-        "<rootDir>/tests/unit/habits-activity-dashboard.test.tsx",
-        "<rootDir>/tests/unit/habits-api.test.ts",
-        "<rootDir>/tests/unit/habits-list.test.tsx",
-        "<rootDir>/tests/unit/habits.test.tsx",
-        "<rootDir>/tests/unit/navbarNavigation.test.js",
-        "<rootDir>/tests/unit/plan-chat.test.js",
-        "<rootDir>/tests/unit/streak-card.test.tsx",
-        "<rootDir>/tests/unit/week-progress.test.tsx",
-        "<rootDir>/tests/unit/welcome-banner.test.tsx",
-        "<rootDir>/tests/unit/landing-page.test.tsx",
-        "<rootDir>/tests/unit/about-dream-page.test.tsx",
-        "<rootDir>/tests/unit/about-dream-widgets.test.tsx",
-        "<rootDir>/tests/unit/login-page.test.tsx",
-        "<rootDir>/tests/unit/profile-page.test.tsx",
-        "<rootDir>/tests/unit/register-page.test.tsx",
-        "<rootDir>/tests/unit/resources.test.tsx",
-        "<rootDir>/tests/unit/welcome-habits.test.tsx",
-      ],
+      testMatch: ["<rootDir>/tests/unit/**/*.test.tsx"],
       moduleNameMapper: {
-        "\\.(jpg|jpeg|png|gif|webp|svg)$": "<rootDir>/tests/mocks/fileMock.js",
+        "\\.(jpg|jpeg|png|gif|webp|svg)$": "<rootDir>/tests/mocks/fileMock.ts",
       },
-      transform: { "^.+\\.[jt]sx?$": "babel-jest" },
-      transformIgnorePatterns: [`/node_modules/(?!(${markdownModules})/)`],
     },
     {
-      displayName: "backend",
+      ...sharedOptions,
+      displayName: "logic",
       testEnvironment: "node",
-      testMatch: [
-        "<rootDir>/tests/unit/dream-agent.test.js",
-        "<rootDir>/tests/unit/dream-chat-controller.test.js",
-        "<rootDir>/tests/unit/dream-chat.test.js",
-        "<rootDir>/tests/unit/dream-board-controller.test.js",
-        "<rootDir>/tests/unit/habit-controller.test.js",
-        "<rootDir>/tests/unit/jwt.test.js",
-        "<rootDir>/tests/unit/manual-plan.test.js",
-        "<rootDir>/tests/unit/plan-ai-provider.test.js",
-        "<rootDir>/tests/unit/plan-ai-service.test.js",
-        "<rootDir>/tests/unit/plan-task-progress.test.js",
-        "<rootDir>/tests/unit/wildberries.test.js",
-      ],
-      transform: { "^.+\\.[jt]sx?$": "babel-jest" },
-      transformIgnorePatterns: [`/node_modules/(?!(${markdownModules})/)`],
+      testMatch: ["<rootDir>/tests/unit/**/*.test.ts"],
     },
   ],
   collectCoverageFrom: ["src/**/*.{ts,tsx}", "server/src/**/*.ts", "!**/*.d.ts"],

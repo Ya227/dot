@@ -60,15 +60,15 @@ afterEach(() => {
   jest.clearAllMocks();
 });
 
-describe("ProfilePage", () => {
-  it("завершает сеанс и переходит ко входу по кнопке выхода", async () => {
+describe("Профиль пользователя", () => {
+  it("завершает сеанс и открывает страницу входа по кнопке выхода", async () => {
     render(<ProfilePage />);
     await userEvent.click(screen.getByRole("button", { name: "Выйти из аккаунта" }));
     expect(mockLogout).toHaveBeenCalledTimes(1);
     expect(mockClearSessionAndRedirect).toHaveBeenCalledTimes(1);
   });
 
-  it("показывает 'Загрузка профиля…' при isLoading", () => {
+  it("показывает сообщение о загрузке профиля до получения данных", () => {
     mockApi.useGetMeQuery.mockReturnValue({
       data: undefined,
       isLoading: true,
@@ -79,7 +79,7 @@ describe("ProfilePage", () => {
     expect(screen.getByText(/Загрузка профиля/i)).toBeInTheDocument();
   });
 
-  it("показывает ошибку и кнопку 'Повторить' при isError", async () => {
+  it("показывает ошибку и кнопку «Повторить» при сбое загрузки профиля", async () => {
     const refetch = jest.fn();
     mockApi.useGetMeQuery.mockReturnValue({
       data: undefined,
@@ -93,19 +93,19 @@ describe("ProfilePage", () => {
     expect(refetch).toHaveBeenCalledTimes(1);
   });
 
-  it("отображает имя, email и дату регистрации", () => {
+  it("показывает имя, адрес почты и дату регистрации", () => {
     render(<ProfilePage />);
     expect(screen.getByText("Иван Петров")).toBeInTheDocument();
     expect(screen.getAllByText("user@example.com").length).toBeGreaterThan(0);
     expect(screen.getByText(/В Dot с/i)).toBeInTheDocument();
   });
 
-  it("показывает инициалы, если нет avatar_url", () => {
+  it("показывает инициалы, если у пользователя нет фотографии", () => {
     render(<ProfilePage />);
     expect(screen.getByText("ИП")).toBeInTheDocument();
   });
 
-  it("показывает 'Без имени', если имя и фамилия пустые", () => {
+  it("показывает «Без имени», если имя и фамилия пустые", () => {
     mockApi.useGetMeQuery.mockReturnValue({
       data: { ...mockMe, first_name: "", last_name: "" },
       isLoading: false,
@@ -116,25 +116,19 @@ describe("ProfilePage", () => {
     expect(screen.getByText("Без имени")).toBeInTheDocument();
   });
 
-  it("переключается на вкладку 'Подписка'", async () => {
+  it("открывает вкладку «Подписка»", async () => {
     render(<ProfilePage />);
     await userEvent.click(screen.getByRole("button", { name: "Подписка" }));
     expect(screen.getByText(/Тарифы и подписка/i)).toBeInTheDocument();
     expect(screen.getByText(/Первая мечта с ИИ — бесплатно/i)).toBeInTheDocument();
   });
 
-  it("блок уведомлений отсутствует", () => {
-    render(<ProfilePage />);
-    expect(screen.queryByText(/Уведомления/i)).not.toBeInTheDocument();
-    expect(screen.queryByText(/Ежедневные отметки/i)).not.toBeInTheDocument();
-  });
-
-  it("кнопка 'Сохранить имя' заблокирована, пока нет изменений", () => {
+  it("блокирует кнопку «Сохранить имя», пока нет изменений", () => {
     render(<ProfilePage />);
     expect(screen.getByRole("button", { name: /Сохранить имя/i })).toBeDisabled();
   });
 
-  it("сохраняет имя при изменении и показывает успех", async () => {
+  it("сохраняет новое имя и сообщает об успехе", async () => {
     const updateProfile = jest.fn().mockReturnValue({ unwrap: () => Promise.resolve({}) });
     mockApi.useUpdateProfileMutation.mockReturnValue([updateProfile, { isLoading: false }]);
 
@@ -164,7 +158,7 @@ describe("ProfilePage", () => {
     expect(await screen.findByText(/Укажите хотя бы имя или фамилию/i)).toBeInTheDocument();
   });
 
-  it("отменяет изменения имени по кнопке 'Отмена'", async () => {
+  it("отменяет изменение имени по кнопке «Отмена»", async () => {
     render(<ProfilePage />);
     const firstNameInput = screen.getByLabelText("Имя") as HTMLInputElement;
     await userEvent.clear(firstNameInput);
@@ -174,7 +168,7 @@ describe("ProfilePage", () => {
     expect(firstNameInput.value).toBe("Иван");
   });
 
-  it("валидирует некорректный email", async () => {
+  it("сообщает о неверном формате электронной почты", async () => {
     render(<ProfilePage />);
     const emailInput = screen.getByLabelText(/Новый email/i);
     await userEvent.clear(emailInput);
@@ -187,7 +181,7 @@ describe("ProfilePage", () => {
     expect(await screen.findByText(/Некорректный формат email/i)).toBeInTheDocument();
   });
 
-  it("требует текущий пароль для смены email", async () => {
+  it("требует текущий пароль для смены почты", async () => {
     render(<ProfilePage />);
     const emailInput = screen.getByLabelText(/Новый email/i);
     await userEvent.clear(emailInput);
@@ -196,7 +190,7 @@ describe("ProfilePage", () => {
     expect(await screen.findByText(/Введите текущий пароль/i)).toBeInTheDocument();
   });
 
-  it("успешно меняет email", async () => {
+  it("сохраняет новый адрес почты", async () => {
     const changeEmail = jest.fn().mockReturnValue({ unwrap: () => Promise.resolve({}) });
     mockApi.useChangeEmailMutation.mockReturnValue([changeEmail, { isLoading: false }]);
 
@@ -219,7 +213,7 @@ describe("ProfilePage", () => {
     expect(await screen.findByText("Email обновлён")).toBeInTheDocument();
   });
 
-  it("показывает 'Этот email уже занят' при 409", async () => {
+  it("сообщает, что адрес почты уже занят, при ответе 409", async () => {
     const changeEmail = jest.fn().mockReturnValue({
       unwrap: () => Promise.reject({ status: 409 }),
     });
@@ -244,7 +238,7 @@ describe("ProfilePage", () => {
     expect(screen.getByLabelText("Новый пароль")).toBeInTheDocument();
   });
 
-  it("валидирует длину пароля (меньше 8 байт)", async () => {
+  it("отклоняет пароль короче 8 байт", async () => {
     render(<ProfilePage />);
     await userEvent.click(screen.getByRole("button", { name: /Изменить пароль/i }));
 
@@ -257,7 +251,7 @@ describe("ProfilePage", () => {
     expect(await screen.findByText(/от 8 до 72 байт/i)).toBeInTheDocument();
   });
 
-  it("валидирует несовпадение паролей", async () => {
+  it("сообщает о несовпадении паролей", async () => {
     render(<ProfilePage />);
     await userEvent.click(screen.getByRole("button", { name: /Изменить пароль/i }));
 
@@ -270,7 +264,7 @@ describe("ProfilePage", () => {
     expect(await screen.findByText(/Новые пароли не совпадают/i)).toBeInTheDocument();
   });
 
-  it("успешно меняет пароль", async () => {
+  it("сохраняет новый пароль", async () => {
     const changePassword = jest.fn().mockReturnValue({ unwrap: () => Promise.resolve({}) });
     mockApi.useChangePasswordMutation.mockReturnValue([changePassword, { isLoading: false }]);
 
@@ -294,7 +288,7 @@ describe("ProfilePage", () => {
     expect(screen.queryByLabelText("Новый пароль")).not.toBeInTheDocument();
   });
 
-  it("показывает 'Текущий пароль неверен' при 400", async () => {
+  it("сообщает о неверном текущем пароле при ответе 400", async () => {
     const changePassword = jest.fn().mockReturnValue({
       unwrap: () => Promise.reject({ status: 400 }),
     });

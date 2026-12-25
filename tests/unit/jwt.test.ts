@@ -1,13 +1,16 @@
-const { afterEach, beforeEach, describe, expect, it } = require("@jest/globals");
+import { afterEach, beforeEach, describe, expect, it, jest } from "@jest/globals";
 
-const {
+import { authenticate } from "../../server/src/middleware/auth";
+import {
   assertJwtConfiguration,
   createAccessToken,
   verifyAccessToken,
-} = require("../../server/src/utils/jwt");
+} from "../../server/src/utils/jwt";
+
+import type { AuthRequest } from "../../server/src/middleware/auth";
+import type { Response } from "express";
 
 const user = { id: "user-id", email: "test@example.invalid" };
-const { authenticate } = require("../../server/src/middleware/auth");
 
 beforeEach(() => {
   jest.replaceProperty(process, "env", {
@@ -17,10 +20,12 @@ beforeEach(() => {
   });
 });
 
-afterEach(() => jest.restoreAllMocks());
+afterEach(() => {
+  jest.restoreAllMocks();
+});
 
-describe("Серверные JWT", () => {
-  it("возвращает идентификатор и email пользователя из действующего токена", () => {
+describe("Проверка токенов доступа", () => {
+  it("возвращает идентификатор и почту пользователя из действующего токена", () => {
     expect(verifyAccessToken(createAccessToken(user))).toEqual(user);
   });
 
@@ -44,7 +49,7 @@ describe("Серверные JWT", () => {
   });
 });
 
-describe("Защита серверных маршрутов", () => {
+describe("Доступ к защищённым маршрутам", () => {
   const responseMock = () => {
     const response = { status: jest.fn(), json: jest.fn() };
     response.status.mockReturnValue(response);
@@ -52,24 +57,33 @@ describe("Защита серверных маршрутов", () => {
   };
 
   it("передаёт идентификатор авторизованного пользователя следующему обработчику", () => {
-    const request = { header: () => `Bearer ${createAccessToken(user)}` };
+    const request = {
+      header: () => `Bearer ${createAccessToken(user)}`,
+    } as unknown as AuthRequest;
     const response = responseMock();
     const next = jest.fn();
-    authenticate(request, response, next);
+    authenticate(request, response as unknown as Response, next);
     expect(request.user).toEqual(user);
     expect(next).toHaveBeenCalledTimes(1);
     expect(next).toHaveBeenCalledWith();
     expect(response.status).not.toHaveBeenCalled();
   });
 
-  it.each([undefined, "Basic token", "Bearer", "Bearer invalid-token", "Bearer token unexpected"])(
-    "отклоняет недействительный заголовок авторизации %s",
-    (authorization) => {
-      const response = responseMock();
-      const next = jest.fn();
-      authenticate({ header: () => authorization }, response, next);
-      expect(response.status).toHaveBeenCalledWith(401);
-      expect(next).not.toHaveBeenCalled();
-    },
-  );
+  it.each([
+    ["заголовок авторизации отсутствует", undefined],
+    ["использована неподдерживаемая схема авторизации", "Basic token"],
+    ["после схемы авторизации отсутствует токен", "Bearer"],
+    ["токен недействителен", "Bearer invalid-token"],
+    ["после токена есть лишние данные", "Bearer token unexpected"],
+  ])("возвращает ошибку 401, если %s", (_, authorization) => {
+    const response = responseMock();
+    const next = jest.fn();
+    authenticate(
+      { header: () => authorization } as unknown as AuthRequest,
+      response as unknown as Response,
+      next,
+    );
+    expect(response.status).toHaveBeenCalledWith(401);
+    expect(next).not.toHaveBeenCalled();
+  });
 });

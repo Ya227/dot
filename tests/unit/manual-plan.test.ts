@@ -1,12 +1,12 @@
-const { afterEach, describe, expect, it } = require("@jest/globals");
+import { afterEach, describe, expect, it, jest } from "@jest/globals";
 
 jest.mock("../../server/src/models/database", () => ({
   __esModule: true,
   default: { connect: jest.fn() },
 }));
 
-const pool = require("../../server/src/models/database").default;
-const { saveManualPlan } = require("../../server/src/services/manualPlan");
+import pool from "../../server/src/models/database";
+import { saveManualPlan } from "../../server/src/services/manualPlan";
 
 const dreamId = "00000000-0000-4000-8000-000000000001";
 const userId = "00000000-0000-4000-8000-000000000002";
@@ -16,9 +16,19 @@ const draft = {
   stages: [{ title: "Этап", tasks: [{ title: "Задача", deadline: "2026-12-20" }] }],
 };
 
-const mockClient = ({ existingStages = [], existingTasks = [], taskError } = {}) => {
+const mockPoolConnect = jest.mocked(pool.connect);
+type ConnectResult = Parameters<typeof mockPoolConnect.mockResolvedValue>[0];
+const mockClient = ({
+  existingStages = [],
+  existingTasks = [],
+  taskError,
+}: {
+  existingStages?: Array<Record<string, unknown>>;
+  existingTasks?: Array<Record<string, unknown>>;
+  taskError?: Error;
+} = {}) => {
   const client = {
-    query: jest.fn(async (sql) => {
+    query: jest.fn(async (sql: string, _values?: unknown[]) => {
       const statement = sql.trim();
       if (statement.startsWith("SELECT id FROM dreams")) return { rows: [{ id: dreamId }] };
       if (statement.includes("FROM plan_stages") && statement.startsWith("SELECT")) {
@@ -45,11 +55,13 @@ const mockClient = ({ existingStages = [], existingTasks = [], taskError } = {})
     }),
     release: jest.fn(),
   };
-  pool.connect.mockResolvedValue(client);
+  mockPoolConnect.mockResolvedValue(client as unknown as ConnectResult);
   return client;
 };
 
-afterEach(() => pool.connect.mockReset());
+afterEach(() => {
+  mockPoolConnect.mockReset();
+});
 
 describe("Ручное сохранение плана", () => {
   it("сохраняет этап и задачу в одной транзакции", async () => {
@@ -147,7 +159,7 @@ describe("Ручное сохранение плана", () => {
     );
   });
 
-  it("отклоняет невозможную дату до подключения к БД", async () => {
+  it("отклоняет невозможную дату до подключения к базе данных", async () => {
     const invalidDraft = {
       ...draft,
       stages: [{ title: "Этап", tasks: [{ title: "Задача", deadline: "2026-02-30" }] }],

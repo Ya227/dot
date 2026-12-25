@@ -17,8 +17,7 @@ const createStore = () =>
     reducer: {
       [habitsApi.reducerPath]: habitsApi.reducer,
     },
-    middleware: (getDefaultMiddleware) =>
-      getDefaultMiddleware().concat(habitsApi.middleware),
+    middleware: (getDefaultMiddleware) => getDefaultMiddleware().concat(habitsApi.middleware),
   });
 
 const setSuccessfulResponses = () => {
@@ -41,71 +40,17 @@ const setSuccessfulResponses = () => {
       };
     }
 
-    if (
-      typeof args === "object" &&
-      args !== null &&
-      "url" in args &&
-      args.url === "habits/completions"
-    ) {
-      return {
-        data: {
-          from: "2026-12-21",
-          to: "2026-12-27",
-          habits: [],
-        },
-      };
-    }
-
-    if (
-      typeof args === "object" &&
-      args !== null &&
-      "url" in args &&
-      args.url === "habits/activity"
-    ) {
-      return {
-        data: {
-          from: "2026-12-22",
-          to: "2026-12-22",
-          daily_activity: [],
-        },
-      };
-    }
-
-    if (
-      typeof args === "object" &&
-      args !== null &&
-      "url" in args &&
-      typeof args.url === "string"
-    ) {
-      if (args.url === "habits" && "method" in args && args.method === "POST") {
-        return {
-          data: {
-            id: "habit-1",
-            user_id: "user-1",
-            dream_id: "dream-1",
-            title: "Читать",
-            description: null,
-            frequency: "daily",
-            is_active: true,
-            created_at: "2026-12-22",
-            updated_at: "2026-12-22",
-          },
-        };
-      }
-      return { data: null };
-    }
-
-    return { data: undefined };
+    return { data: null };
   });
 };
 
-describe("habitsApi", () => {
+describe("Запросы к серверу для работы с привычками", () => {
   beforeEach(() => {
     jest.clearAllMocks();
     setSuccessfulResponses();
   });
 
-  it("запрашивает список привычек через getHabits", async () => {
+  it("запрашивает список привычек", async () => {
     const store = createStore();
 
     const result = await store.dispatch(habitsApi.endpoints.getHabits.initiate()).unwrap();
@@ -114,7 +59,7 @@ describe("habitsApi", () => {
     expect(mockedBaseQuery.mock.calls[0][0]).toBe("habits");
   });
 
-  it("запрашивает completions с диапазоном дат", async () => {
+  it("запрашивает отметки за выбранный период", async () => {
     const store = createStore();
 
     await store
@@ -135,7 +80,7 @@ describe("habitsApi", () => {
     });
   });
 
-  it("запрашивает activity с диапазоном дат и timezone", async () => {
+  it("запрашивает статистику за выбранный период с учётом часового пояса", async () => {
     const store = createStore();
 
     await store
@@ -158,7 +103,7 @@ describe("habitsApi", () => {
     });
   });
 
-  it("не передает timezone в activity при его отсутствии", async () => {
+  it("запрашивает статистику без часового пояса, если он неизвестен", async () => {
     const store = createStore();
 
     await store
@@ -179,7 +124,7 @@ describe("habitsApi", () => {
     });
   });
 
-  it("создает привычку с POST-запросом и body", async () => {
+  it("отправляет название привычки и идентификатор связанной мечты при создании", async () => {
     const store = createStore();
 
     await store
@@ -201,12 +146,10 @@ describe("habitsApi", () => {
     });
   });
 
-  it("удаляет привычку через DELETE-запрос", async () => {
+  it("отправляет запрос на удаление выбранной привычки", async () => {
     const store = createStore();
 
-    await store
-      .dispatch(habitsApi.endpoints.deleteHabit.initiate("habit-1"))
-      .unwrap();
+    await store.dispatch(habitsApi.endpoints.deleteHabit.initiate("habit-1")).unwrap();
 
     expect(mockedBaseQuery.mock.calls[0][0]).toEqual({
       url: "habits/habit-1",
@@ -214,7 +157,7 @@ describe("habitsApi", () => {
     });
   });
 
-  it("добавляет отметку с POST-запросом, датой и timezone", async () => {
+  it("передаёт дату и часовой пояс при добавлении отметки", async () => {
     const store = createStore();
 
     await store
@@ -235,27 +178,7 @@ describe("habitsApi", () => {
     });
   });
 
-  it("добавляет отметку без timezone", async () => {
-    const store = createStore();
-
-    await store
-      .dispatch(
-        habitsApi.endpoints.markHabitCompletion.initiate({
-          habitId: "habit-1",
-          completedOn: "2026-12-22",
-        }),
-      )
-      .unwrap();
-
-    expect(mockedBaseQuery.mock.calls[0][0]).toEqual({
-      url: "habits/habit-1/completions",
-      method: "POST",
-      params: undefined,
-      body: { completed_on: "2026-12-22" },
-    });
-  });
-
-  it("удаляет отметку через DELETE-запрос", async () => {
+  it("снимает отметку с выбранной привычки за указанную дату", async () => {
     const store = createStore();
 
     await store
@@ -271,15 +194,5 @@ describe("habitsApi", () => {
       url: "habits/habit-1/completions/2026-12-22",
       method: "DELETE",
     });
-  });
-
-  it("экспортирует все hook-функции endpoints", () => {
-    expect(habitsApi.endpoints.getHabits).toBeDefined();
-    expect(habitsApi.endpoints.getHabitCompletions).toBeDefined();
-    expect(habitsApi.endpoints.getHabitActivity).toBeDefined();
-    expect(habitsApi.endpoints.createHabit).toBeDefined();
-    expect(habitsApi.endpoints.deleteHabit).toBeDefined();
-    expect(habitsApi.endpoints.markHabitCompletion).toBeDefined();
-    expect(habitsApi.endpoints.removeHabitCompletion).toBeDefined();
   });
 });

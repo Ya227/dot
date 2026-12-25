@@ -1,26 +1,29 @@
 /** @jest-environment jsdom */
 
-const { beforeEach, describe, expect, it } = require("@jest/globals");
-const { render, screen, fireEvent, waitFor } = require("@testing-library/react");
-const { createElement } = require("react");
-const { MemoryRouter, useLocation } = require("react-router-dom");
+import { createElement } from "react";
+
+import { beforeEach, describe, expect, it, jest } from "@jest/globals";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { MemoryRouter, useLocation } from "react-router-dom";
 
 jest.mock("../../src/services/authApi", () => ({
   getAccessToken: jest.fn(),
   useGetMeQuery: jest.fn(),
 }));
 
-const { Navbar } = require("../../src/features/navbar");
-const { getAccessToken, useGetMeQuery } = require("../../src/services/authApi");
+import { Navbar } from "../../src/features/navbar";
+import { getAccessToken, useGetMeQuery } from "../../src/services/authApi";
 
-const refetch = jest.fn();
+const mockGetAccessToken = jest.mocked(getAccessToken);
+const mockUseGetMeQuery = jest.mocked(useGetMeQuery);
+const refetch = jest.fn<() => Promise<{ data?: { id: string }; error?: { status: number } }>>();
 
 function CurrentPath() {
   const { pathname } = useLocation();
   return createElement("div", { "data-testid": "location" }, pathname);
 }
 
-function renderNavbar(pathname) {
+function renderNavbar(pathname: string) {
   render(
     createElement(
       MemoryRouter,
@@ -36,19 +39,22 @@ function renderNavbar(pathname) {
 
 const clickLogo = () =>
   fireEvent.click(
-    screen.getByText((_, element) => element.textContent === "d.t", { selector: "a" }),
+    screen.getByText((_, element) => element?.textContent === "d.t", { selector: "a" }),
   );
 
-describe("Навигация пользователя", () => {
+describe("Навигация по сайту", () => {
   beforeEach(() => {
     jest.resetAllMocks();
-    getAccessToken.mockReturnValue(null);
-    useGetMeQuery.mockReturnValue({ refetch });
+    mockGetAccessToken.mockReturnValue(null);
+    mockUseGetMeQuery.mockReturnValue({ refetch } as unknown as ReturnType<typeof useGetMeQuery>);
   });
 
   it("показывает первую букву имени без фото и открывает профиль", () => {
-    getAccessToken.mockReturnValue("test-token");
-    useGetMeQuery.mockReturnValue({ data: { first_name: " яна " }, refetch });
+    mockGetAccessToken.mockReturnValue("test-token");
+    mockUseGetMeQuery.mockReturnValue({
+      data: { first_name: " яна " },
+      refetch,
+    } as unknown as ReturnType<typeof useGetMeQuery>);
     renderNavbar("/dashboard");
     const profile = screen.getByRole("link", { name: "Профиль" });
     expect(profile.textContent).toBe("Я");
@@ -57,14 +63,17 @@ describe("Навигация пользователя", () => {
   });
 
   it("показывает фото и заменяет его буквой имени при ошибке загрузки", () => {
-    getAccessToken.mockReturnValue("test-token");
-    useGetMeQuery.mockReturnValue({
+    mockGetAccessToken.mockReturnValue("test-token");
+    mockUseGetMeQuery.mockReturnValue({
       data: { first_name: "Яна", avatar_url: "/yana.jpg" },
       refetch,
-    });
+    } as unknown as ReturnType<typeof useGetMeQuery>);
     renderNavbar("/dashboard");
     const profile = screen.getByRole("link", { name: "Профиль" });
     const photo = profile.querySelector("img");
+    if (!photo) {
+      throw new Error("Фото профиля не найдено");
+    }
     expect(photo.getAttribute("src")).toBe("/yana.jpg");
     fireEvent.error(photo);
     expect(profile.textContent).toBe("Я");
@@ -77,8 +86,8 @@ describe("Навигация пользователя", () => {
     expect(refetch).not.toHaveBeenCalled();
   });
 
-  it("проверяет авторизацию и открывает дашборд после нажатия на логотип", async () => {
-    getAccessToken.mockReturnValue("test-token");
+  it("открывает список мечт при нажатии на логотип после проверки авторизации", async () => {
+    mockGetAccessToken.mockReturnValue("test-token");
     refetch.mockResolvedValue({ data: { id: "user" } });
     renderNavbar("/habits");
     clickLogo();
@@ -87,7 +96,7 @@ describe("Навигация пользователя", () => {
   });
 
   it("отправляет пользователя на главную, если токен просрочен", async () => {
-    getAccessToken.mockReturnValue("expired-token");
+    mockGetAccessToken.mockReturnValue("expired-token");
     refetch.mockResolvedValue({ error: { status: 401 } });
     renderNavbar("/profile");
     clickLogo();

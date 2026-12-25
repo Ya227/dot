@@ -28,12 +28,12 @@ const CurrentPath = () => {
   return <span data-testid="current-path">{location.pathname}</span>;
 };
 
-describe("FormDreams", () => {
+describe("Создание мечты", () => {
   afterEach(() => {
     jest.restoreAllMocks();
   });
 
-  it("переходит на dashboard после успешного создания мечты", () => {
+  it("открывает список мечт после создания мечты", () => {
     mockedCreateDreamForm.mockImplementation(({ onSubmit }) => (
       <button type="button" onClick={() => onSubmit?.(createdDream)}>
         Создать мечту

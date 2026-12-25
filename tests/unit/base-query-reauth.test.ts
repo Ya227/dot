@@ -1,6 +1,6 @@
 /** @jest-environment node */
 
-const { afterEach, beforeEach, describe, expect, it } = require("@jest/globals");
+import { afterEach, beforeEach, describe, expect, it, jest } from "@jest/globals";
 
 jest.mock("../../src/services/tokenStorage", () => ({
   getAccessToken: jest.fn(),
@@ -8,32 +8,41 @@ jest.mock("../../src/services/tokenStorage", () => ({
   clearAccessToken: jest.fn(),
 }));
 
-const tokenStorage = require("../../src/services/tokenStorage");
-const { baseQueryWithReauth } = require("../../src/services/baseQueryWithReauth");
+import { baseQueryWithReauth } from "../../src/services/baseQueryWithReauth";
+import * as tokenStorage from "../../src/services/tokenStorage";
 
-const context = () => ({
+import type { BaseQueryApi } from "@reduxjs/toolkit/query";
+
+const context = (): BaseQueryApi => ({
   endpoint: "getDreams",
   type: "query",
   signal: new AbortController().signal,
+  abort: jest.fn(),
   getState: () => ({}),
-  dispatch: jest.fn(),
+  dispatch: jest.fn() as BaseQueryApi["dispatch"],
+  extra: {},
 });
-const jsonResponse = (body, status) =>
+const jsonResponse = (body: unknown, status: number) =>
   new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
 
-describe("Обновление токена при запросах фронтенда", () => {
+describe("Обновление токена доступа", () => {
   beforeEach(() => {
     jest.resetAllMocks();
-    tokenStorage.getAccessToken.mockReturnValue("expired-token");
-    tokenStorage.setAccessToken.mockImplementation((token) =>
-      tokenStorage.getAccessToken.mockReturnValue(token),
-    );
+    jest.mocked(tokenStorage.getAccessToken).mockReturnValue("expired-token");
+    jest
+      .mocked(tokenStorage.setAccessToken)
+      .mockImplementation((token) =>
+        jest.mocked(tokenStorage.getAccessToken).mockReturnValue(token),
+      );
   });
-  afterEach(() => jest.restoreAllMocks());
+  afterEach(() => {
+    jest.restoreAllMocks();
+  });
 
-  it("после HTTP 401 обновляет токен и повторяет исходный запрос с новым Bearer", async () => {
-    const requests = [];
-    jest.spyOn(global, "fetch").mockImplementation(async (request) => {
+  it("обновляет токен после ответа 401 и повторяет исходный запрос с новым токеном", async () => {
+    const requests: Array<{ path: string; method: string; authorization: string | null }> = [];
+    jest.spyOn(global, "fetch").mockImplementation(async (input, init) => {
+      const request = new Request(input, init);
       const entry = {
         path: new URL(request.url).pathname,
         method: request.method,
@@ -57,7 +66,7 @@ describe("Обновление токена при запросах фронте
     expect(requests[2].authorization).toBe("Bearer fresh-token");
   });
 
-  it("передаёт ошибку ИИ HTTP 503 без обновления токена и повторного запроса", async () => {
+  it("передаёт ошибку 503 от сервиса ИИ без обновления токена и повторного запроса", async () => {
     const failure = {
       success: false,
       message: "GigaChat недоступен",

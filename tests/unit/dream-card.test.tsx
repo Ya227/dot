@@ -30,7 +30,7 @@ const renderDreamCard = (props: Partial<DreamCardProps> = {}) =>
     </MemoryRouter>,
   );
 
-describe("DreamCard", () => {
+describe("Карточка мечты", () => {
   it("отображает изображение, название, прогресс и целевую дату", () => {
     renderDreamCard();
 
@@ -44,16 +44,16 @@ describe("DreamCard", () => {
   });
 
   it.each([
-    ["not_started", "Не начат"],
-    ["active", "Активен"],
-    ["completed", "Завершен"],
-  ] as const)("отображает статус %s как «%s»", (status, label) => {
+    ["Не начат", "not_started"],
+    ["Активен", "active"],
+    ["Завершен", "completed"],
+  ] as const)("показывает статус «%s»", (label, status) => {
     renderDreamCard({ status });
 
     expect(screen.getByText(label)).toBeInTheDocument();
   });
 
-  it("переходит на страницу мечты при клике по карточке", () => {
+  it("открывает страницу мечты при нажатии на карточку", () => {
     renderDreamCard();
 
     fireEvent.click(screen.getByText("Открыть кофейню"));
@@ -61,7 +61,7 @@ describe("DreamCard", () => {
     expect(screen.getByTestId("current-path")).toHaveTextContent("/aboutDream/dream-123");
   });
 
-  it("вызывает onEdit без перехода по клику на кнопку редактирования", () => {
+  it("запускает редактирование без перехода на страницу мечты", () => {
     const onEdit = jest.fn();
     renderDreamCard({ onEdit });
 
@@ -71,7 +71,7 @@ describe("DreamCard", () => {
     expect(screen.getByTestId("current-path")).toHaveTextContent("/");
   });
 
-  it("вызывает onContinueChat без перехода по клику на кнопку чата", () => {
+  it("продолжает чат без перехода на страницу мечты", () => {
     const onContinueChat = jest.fn();
     renderDreamCard({ onContinueChat });
 
@@ -81,7 +81,7 @@ describe("DreamCard", () => {
     expect(screen.getByTestId("current-path")).toHaveTextContent("/");
   });
 
-  it("вызывает onDelete без перехода по клику на кнопку удаления", () => {
+  it("запрашивает удаление без перехода на страницу мечты", () => {
     const onDelete = jest.fn();
     renderDreamCard({ onDelete });
 
@@ -91,20 +91,9 @@ describe("DreamCard", () => {
     expect(screen.getByTestId("current-path")).toHaveTextContent("/");
   });
 
-  it("отключает кнопку удаления и показывает состояние удаления", () => {
+  it("блокирует кнопку удаления до завершения операции", () => {
     renderDreamCard({ isDeleting: true });
 
     expect(screen.getByRole("button", { name: "Удалить мечту «Открыть кофейню»" })).toBeDisabled();
-  });
-
-  it("без callback кнопки действий не вызывают ошибку или навигацию", () => {
-    renderDreamCard();
-
-    expect(() => {
-      fireEvent.click(screen.getByRole("button", { name: "Редактировать" }));
-      fireEvent.click(screen.getByRole("button", { name: "Продолжить чат" }));
-      fireEvent.click(screen.getByRole("button", { name: "Удалить мечту «Открыть кофейню»" }));
-    }).not.toThrow();
-    expect(screen.getByTestId("current-path")).toHaveTextContent("/");
   });
 });

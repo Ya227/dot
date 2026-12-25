@@ -57,30 +57,26 @@ const planStages = [
 ];
 
 beforeEach(() => {
-  jest.mocked(useUpdateTaskMutation).mockReturnValue([
-    jest.fn().mockReturnValue({ unwrap: () => Promise.resolve({}) }),
-  ] as unknown as ReturnType<typeof useUpdateTaskMutation>);
+  jest
+    .mocked(useUpdateTaskMutation)
+    .mockReturnValue([
+      jest.fn().mockReturnValue({ unwrap: () => Promise.resolve({}) }),
+    ] as unknown as ReturnType<typeof useUpdateTaskMutation>);
 });
 
 afterEach(() => {
   jest.clearAllMocks();
 });
 
-describe("PlanDream", () => {
+describe("План мечты", () => {
   it("сохраняет выполнение задачи и обновляет общий прогресс", async () => {
     const updateTask = jest.fn().mockReturnValue({ unwrap: () => Promise.resolve({}) });
     const onProgressChange = jest.fn();
-    jest.mocked(useUpdateTaskMutation).mockReturnValue([
-      updateTask,
-    ] as unknown as ReturnType<typeof useUpdateTaskMutation>);
+    jest
+      .mocked(useUpdateTaskMutation)
+      .mockReturnValue([updateTask] as unknown as ReturnType<typeof useUpdateTaskMutation>);
 
-    render(
-      <PlanDream
-        dreamId="dream-1"
-        stages={planStages}
-        onProgressChange={onProgressChange}
-      />,
-    );
+    render(<PlanDream dreamId="dream-1" stages={planStages} onProgressChange={onProgressChange} />);
 
     fireEvent.click(screen.getAllByRole("checkbox")[1]);
 
@@ -98,7 +94,7 @@ describe("PlanDream", () => {
   });
 });
 
-describe("DashboardDream", () => {
+describe("Заметки на доске мечты", () => {
   it("добавляет заметку и сохраняет её на доске", async () => {
     const saveDreamBoard = jest.fn().mockReturnValue({
       unwrap: () => Promise.resolve({}),
@@ -111,10 +107,11 @@ describe("DashboardDream", () => {
       isError: false,
       refetch: jest.fn(),
     } as unknown as ReturnType<typeof useGetDreamBoardQuery>);
-    jest.mocked(useSaveDreamBoardMutation).mockReturnValue([
-      saveDreamBoard,
-      { isLoading: false },
-    ] as unknown as ReturnType<typeof useSaveDreamBoardMutation>);
+    jest
+      .mocked(useSaveDreamBoardMutation)
+      .mockReturnValue([saveDreamBoard, { isLoading: false }] as unknown as ReturnType<
+        typeof useSaveDreamBoardMutation
+      >);
 
     render(<DashboardDream dreamId="dream-1" />);
 

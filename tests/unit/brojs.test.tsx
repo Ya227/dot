@@ -32,14 +32,18 @@ jest.mock("../../src/features/aboutDream/Resources", () => ({
   Resources: () => "Скрытые ресурсы",
 }));
 
-describe("BroJS dot", () => {
-  it("читает конфигурацию, строки, объекты и отсутствующие ключи", () => {
+describe("Настройки приложения в BroJS", () => {
+  it("определяет адреса приложения и сервера и доступность разделов по настройкам", () => {
     expect(appPath).toBe("/demo");
     expect(API_BASE_URL).toBe(window.location.origin + "/demo-api/");
     expect(features).toEqual({ habits: false, board: true, chat: false, resources: false });
   });
 
-  it.each(["chat", "resources", "board"])("проверяет прямую ссылку на %s", (tab) => {
+  it.each([
+    ["чат", "chat"],
+    ["ресурсы", "resources"],
+    ["доску", "board"],
+  ])("учитывает настройки доступа при переходе по прямой ссылке на %s", (_, tab) => {
     render(
       <MemoryRouter initialEntries={["/aboutDream/1?tab=" + tab]}>
         <Navbar />

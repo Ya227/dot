@@ -1,5 +1,6 @@
-const assert = require("node:assert/strict");
-const { describe, it } = require("@jest/globals");
+import assert from "node:assert/strict";
+
+import { describe, it, jest } from "@jest/globals";
 
 jest.mock("../../server/src/models/database", () => ({
   __esModule: true,
@@ -13,8 +14,9 @@ jest.mock("../../server/src/models/database", () => ({
   },
 }));
 
-const { DreamModel } = require("../../server/src/models");
-const { PlanAiService } = require("../../server/src/services/planAi/planService");
+import { AppError } from "../../server/src/middleware/errorHandler";
+import { DreamModel } from "../../server/src/models";
+import { PlanAiService } from "../../server/src/services/planAi/planService";
 
 const DREAM_ID = "00000000-0000-4000-8000-000000000301";
 const USER_ID = "00000000-0000-4000-8000-000000000302";
@@ -38,8 +40,53 @@ const normalizedDraft = {
   ],
 };
 
-const createInitialPlan = () => {
-  const stage = {
+type PlanTestStage = {
+  id: string;
+  dream_id: string;
+  title: string;
+  stage_order: number;
+  status: string;
+  progress: number;
+  created_at: Date;
+  updated_at: Date;
+};
+
+type PlanTestTask = {
+  id: string;
+  stage_id: string;
+  title: string;
+  description: string | null;
+  is_completed: boolean;
+  is_ai_generated: boolean;
+  deadline: Date | string | null;
+  task_order: number;
+  created_at: Date;
+  updated_at: Date;
+};
+
+type PlanTestProposal = {
+  id: string;
+  dream_id: string;
+  user_id: string;
+  draft: unknown;
+  source_plan_fingerprint: string;
+  expires_at: Date;
+  consumed_at: Date | null;
+};
+
+type PlanTestState = {
+  stages: Map<string, PlanTestStage>;
+  tasks: Map<string, PlanTestTask>;
+  proposals: Map<string, PlanTestProposal>;
+  queries: string[];
+  nextId: number;
+  progress: number;
+  subscriptionStatus: string;
+  freeAiDreamId: string | null;
+};
+
+const createInitialPlan = (): PlanTestState => {
+  const stage: PlanTestStage = {
     id: STAGE_ID,
     dream_id: DREAM_ID,
     title: "Текущий этап",
@@ -84,9 +131,9 @@ const createInitialPlan = () => {
   };
 };
 
-const createFakeDatabase = (state) => {
+const createFakeDatabase = (state: PlanTestState) => {
   const client = {
-    async query(sql, values = []) {
+    async query(sql: string, values = []) {
       const query = sql.replace(/\s+/g, " ").trim();
       state.queries.push(query);
 
@@ -256,12 +303,19 @@ const createFakeDatabase = (state) => {
   return { connect: async () => client };
 };
 
-const createDreamSnapshot = (state, dreamId = DREAM_ID) => ({
+const createDreamSnapshot = (state: PlanTestState, dreamId = DREAM_ID) => ({
   id: dreamId,
   user_id: USER_ID,
   title: "Учиться готовить",
   description: "Освоить базовые навыки",
+  image_url: null,
   target_date: null,
+  is_ai_generated: false,
+  dream_status: "not_started",
+  plan_status: "not_started",
+  progress: state.progress,
+  created_at: new Date(),
+  updated_at: new Date(),
   stages: [...state.stages.values()]
     .filter((stage) => stage.dream_id === dreamId)
     .sort((left, right) => left.stage_order - right.stage_order)
@@ -272,19 +326,12 @@ const createDreamSnapshot = (state, dreamId = DREAM_ID) => ({
         .sort((left, right) => left.task_order - right.task_order)
         .map((task) => ({
           ...task,
-          deadline:
-            task.deadline instanceof Date
-              ? [
-                  task.deadline.getFullYear(),
-                  String(task.deadline.getMonth() + 1).padStart(2, "0"),
-                  String(task.deadline.getDate()).padStart(2, "0"),
-                ].join("-")
-              : task.deadline,
+          deadline: task.deadline instanceof Date ? task.deadline : null,
         })),
     })),
 });
 
-const withDreamModel = async (state, callback) => {
+const withDreamModel = async (state: PlanTestState, callback: () => Promise<void>) => {
   const originalFind = DreamModel.findByIdWithPlanForUser;
   DreamModel.findByIdWithPlanForUser = async (dreamId, userId) =>
     [DREAM_ID, SECOND_DREAM_ID].includes(dreamId) && userId === USER_ID
@@ -298,13 +345,16 @@ const withDreamModel = async (state, callback) => {
 };
 
 const createService = (
-  state,
+  state: PlanTestState,
   generatedDraft = validDraft,
   revisedDraft = generatedDraft,
-  revisions = [],
+  revisions: Array<{ instruction: string; currentDraft: unknown }> = [],
 ) =>
   new PlanAiService(
     () => ({
+      async generateHabits() {
+        return [];
+      },
       async generatePlan() {
         return generatedDraft;
       },
@@ -313,11 +363,11 @@ const createService = (
         return revisedDraft;
       },
     }),
-    createFakeDatabase(state),
+    createFakeDatabase(state) as unknown as ConstructorParameters<typeof PlanAiService>[1],
   );
 
-describe("AI plan revision proposals", () => {
-  it("returns an initial proposal and saves it only after confirmation", async () => {
+describe("Создание и изменение плана с помощью ИИ", () => {
+  it("показывает черновик первого плана и сохраняет его только после подтверждения", async () => {
     const state = createInitialPlan();
     state.stages.clear();
     state.tasks.clear();
@@ -355,7 +405,7 @@ describe("AI plan revision proposals", () => {
     });
   });
 
-  it("does not create a proposal for an invalid initial plan", async () => {
+  it("отклоняет некорректный первый план без создания черновика", async () => {
     const state = createInitialPlan();
     state.stages.clear();
     state.tasks.clear();
@@ -364,7 +414,7 @@ describe("AI plan revision proposals", () => {
     await withDreamModel(state, async () => {
       await assert.rejects(
         service.generate(DREAM_ID, USER_ID),
-        (error) => error.code === "AI_INVALID_RESPONSE",
+        (error) => error instanceof AppError && error.code === "AI_INVALID_RESPONSE",
       );
     });
     assert.equal(state.proposals.size, 0);
@@ -373,7 +423,7 @@ describe("AI plan revision proposals", () => {
     assert.equal(state.tasks.size, 0);
   });
 
-  it("allows unlimited AI chat on the free dream and blocks AI on other dreams", async () => {
+  it("разрешает общаться с ИИ без ограничений по одной бесплатной мечте и блокирует остальные", async () => {
     const state = createInitialPlan();
     state.stages.clear();
     state.tasks.clear();
@@ -392,16 +442,16 @@ describe("AI plan revision proposals", () => {
       assert.equal(state.freeAiDreamId, DREAM_ID);
       await assert.rejects(
         service.generate(SECOND_DREAM_ID, USER_ID),
-        (error) => error.code === "AI_FREE_DREAM_LIMIT_REACHED",
+        (error) => error instanceof AppError && error.code === "AI_FREE_DREAM_LIMIT_REACHED",
       );
       await assert.rejects(
         service.revise(SECOND_DREAM_ID, USER_ID, "Составь другой план"),
-        (error) => error.code === "AI_FREE_DREAM_LIMIT_REACHED",
+        (error) => error instanceof AppError && error.code === "AI_FREE_DREAM_LIMIT_REACHED",
       );
     });
   });
 
-  it("does not limit AI plans for Pro subscribers", async () => {
+  it("разрешает создавать планы для разных мечт с подпиской Pro", async () => {
     const state = createInitialPlan();
     state.stages.clear();
     state.tasks.clear();
@@ -417,7 +467,7 @@ describe("AI plan revision proposals", () => {
     assert.equal(state.freeAiDreamId, null);
   });
 
-  it("revises a saved plan as a proposal and applies it only once after confirmation", async () => {
+  it("применяет предложенные изменения к сохранённому плану только один раз после подтверждения", async () => {
     const state = createInitialPlan();
     const service = createService(state);
 
@@ -443,35 +493,41 @@ describe("AI plan revision proposals", () => {
           "00000000-0000-4000-8000-000000000399",
           proposal.proposalId,
         ),
-        (error) => error.code === "DREAM_NOT_FOUND",
+        (error) => error instanceof AppError && error.code === "DREAM_NOT_FOUND",
       );
       assert.equal(state.tasks.size, 2);
 
       await service.confirmRevision(DREAM_ID, USER_ID, proposal.proposalId);
 
-      assert.equal(state.tasks.get("00000000-0000-4000-8000-000000000304").is_completed, true);
-      assert.equal(state.tasks.get("00000000-0000-4000-8000-000000000304").title, "Уже сделано");
+      const completedTask = state.tasks.get("00000000-0000-4000-8000-000000000304");
+      assert.ok(completedTask);
+      assert.equal(completedTask.is_completed, true);
+      assert.equal(completedTask.title, "Уже сделано");
       assert.equal(state.tasks.has("00000000-0000-4000-8000-000000000305"), false);
-      assert.equal(state.stages.get(STAGE_ID).status, "completed");
-      assert.equal(state.stages.get(STAGE_ID).progress, 100);
+      const stage = state.stages.get(STAGE_ID);
+      assert.ok(stage);
+      assert.equal(stage.status, "completed");
+      assert.equal(stage.progress, 100);
       assert.equal(
         [...state.tasks.values()].some(
           (task) => task.title === "Начать занятие" && task.is_ai_generated,
         ),
         true,
       );
-      assert.equal(state.proposals.get(proposal.proposalId).consumed_at instanceof Date, true);
+      const consumedProposal = state.proposals.get(proposal.proposalId);
+      assert.ok(consumedProposal);
+      assert.equal(consumedProposal.consumed_at instanceof Date, true);
       assert.equal(state.progress, 50);
       assert.equal(state.queries[state.queries.length - 1], "COMMIT");
 
       await assert.rejects(
         service.confirmRevision(DREAM_ID, USER_ID, proposal.proposalId),
-        (error) => error.code === "PLAN_PROPOSAL_ALREADY_USED",
+        (error) => error instanceof AppError && error.code === "PLAN_PROPOSAL_ALREADY_USED",
       );
     });
   });
 
-  it("rejects confirmation of an older draft after another revision of the same proposal", async () => {
+  it("отклоняет подтверждение предыдущей версии черновика после новой правки", async () => {
     const state = createInitialPlan();
     state.stages.clear();
     state.tasks.clear();
@@ -489,9 +545,12 @@ describe("AI plan revision proposals", () => {
       const latest = await service.revise(DREAM_ID, USER_ID, "Исправь план", original.proposalId);
       await assert.rejects(
         service.confirmRevision(DREAM_ID, USER_ID, original.proposalId, undefined, original.plan),
-        (error) => error.code === "PLAN_PROPOSAL_CHANGED_DURING_REVISION",
+        (error) =>
+          error instanceof AppError && error.code === "PLAN_PROPOSAL_CHANGED_DURING_REVISION",
       );
-      assert.equal(state.proposals.get(original.proposalId).consumed_at, null);
+      const originalProposal = state.proposals.get(original.proposalId);
+      assert.ok(originalProposal);
+      assert.equal(originalProposal.consumed_at, null);
       assert.equal(state.tasks.size, 0);
       assert.equal(state.queries[state.queries.length - 1], "ROLLBACK");
       await service.confirmRevision(DREAM_ID, USER_ID, latest.proposalId, undefined, latest.plan);
@@ -499,12 +558,14 @@ describe("AI plan revision proposals", () => {
     });
   });
 
-  it("does not mistake DATE values from PostgreSQL for plan changes across time zones", async () => {
+  it("сохраняет возможность подтвердить план при смене часового пояса", async () => {
     const previousTimezone = process.env.TZ;
     process.env.TZ = "Europe/Moscow";
     try {
       const state = createInitialPlan();
-      state.tasks.get("00000000-0000-4000-8000-000000000305").deadline = new Date(2026, 11, 25);
+      const task = state.tasks.get("00000000-0000-4000-8000-000000000305");
+      assert.ok(task);
+      task.deadline = new Date(2026, 11, 25);
       const service = createService(state);
 
       await withDreamModel(state, async () => {
@@ -518,7 +579,7 @@ describe("AI plan revision proposals", () => {
     }
   });
 
-  it("updates a pending initial proposal from the latest instruction without persisting the plan", async () => {
+  it("обновляет черновик по последнему запросу и ждёт подтверждения перед сохранением", async () => {
     const state = createInitialPlan();
     state.stages.clear();
     state.tasks.clear();
@@ -530,7 +591,7 @@ describe("AI plan revision proposals", () => {
         },
       ],
     };
-    const revisions = [];
+    const revisions: Array<{ instruction: string; currentDraft: unknown }> = [];
     const service = createService(state, validDraft, revisedDraft, revisions);
 
     await withDreamModel(state, async () => {
@@ -562,7 +623,7 @@ describe("AI plan revision proposals", () => {
     });
   });
 
-  it("does not apply an expired or stale proposal", async () => {
+  it("отклоняет черновик с истёкшим сроком или устаревшими данными", async () => {
     for (const failure of ["expired", "stale"]) {
       const state = createInitialPlan();
       const service = createService(state);
@@ -570,10 +631,12 @@ describe("AI plan revision proposals", () => {
       await withDreamModel(state, async () => {
         const proposal = await service.revise(DREAM_ID, USER_ID, "Измени оставшиеся шаги");
         const storedProposal = state.proposals.get(proposal.proposalId);
+        assert.ok(storedProposal);
         if (failure === "expired") {
           storedProposal.expires_at = new Date(Date.now() - 1);
         } else {
           const unfinishedTask = state.tasks.get("00000000-0000-4000-8000-000000000305");
+          assert.ok(unfinishedTask);
           unfinishedTask.title = "Изменено вручную";
           unfinishedTask.updated_at = new Date("2026-12-03T00:00:00.000Z");
         }
@@ -582,7 +645,7 @@ describe("AI plan revision proposals", () => {
           failure === "expired" ? "PLAN_PROPOSAL_EXPIRED" : "PLAN_CHANGED_DURING_REVISION";
         await assert.rejects(
           service.confirmRevision(DREAM_ID, USER_ID, proposal.proposalId),
-          (error) => error.code === expectedCode,
+          (error) => error instanceof AppError && error.code === expectedCode,
         );
         assert.equal(
           state.queries.some((query) => query.startsWith("DELETE FROM plan_tasks")),
@@ -592,14 +655,14 @@ describe("AI plan revision proposals", () => {
     }
   });
 
-  it("rejects an invalid model draft before creating a proposal", async () => {
+  it("отклоняет некорректную правку ИИ до создания черновика", async () => {
     const state = createInitialPlan();
     const service = createService(state, { stages: [] });
 
     await withDreamModel(state, async () => {
       await assert.rejects(
         service.revise(DREAM_ID, USER_ID, "Измени план"),
-        (error) => error.code === "AI_INVALID_RESPONSE",
+        (error) => error instanceof AppError && error.code === "AI_INVALID_RESPONSE",
       );
     });
 
