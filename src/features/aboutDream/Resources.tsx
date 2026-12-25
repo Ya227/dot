@@ -1,9 +1,9 @@
 import React, { useEffect, useState } from "react";
 
+import { logAboutDreamError, logAboutDreamWarning } from "./aboutDreamLogger";
 import { PlanSectionTitle } from "./planDream.styles";
 import * as S from "./Resources.styles";
 import { API_BASE_URL } from "../../services/apiBaseUrl";
-import { logAboutDreamError, logAboutDreamWarning } from "./aboutDreamLogger";
 
 interface ResourceProduct {
   id: string;
@@ -136,11 +136,16 @@ export const Resources: React.FC<ResourcesProps> = ({ dreamTitle, visible }) => 
           abortReason: controller.signal.aborted ? "Отменён при смене вкладки или мечты" : null,
         });
         if (!controller.signal.aborted) {
-          logAboutDreamError("Resources", `Ошибка запроса источника: ${source}`, {
-            source,
-            dreamTitle: normalizedTitle,
-            productQuery,
-          }, error);
+          logAboutDreamError(
+            "Resources",
+            `Ошибка запроса источника: ${source}`,
+            {
+              source,
+              dreamTitle: normalizedTitle,
+              productQuery,
+            },
+            error,
+          );
         }
       };
 
@@ -239,11 +244,7 @@ export const Resources: React.FC<ResourcesProps> = ({ dreamTitle, visible }) => 
         }
       };
 
-      await Promise.allSettled([
-        fakeStoreRequest(),
-        makeupApiRequest(),
-        wildberriesRequest(),
-      ]);
+      await Promise.allSettled([fakeStoreRequest(), makeupApiRequest(), wildberriesRequest()]);
 
       if (!controller.signal.aborted) {
         if (collectedProducts.some((product) => product.source === "Wildberries")) {

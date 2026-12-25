@@ -4,6 +4,7 @@ import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 
 import * as S from "./aboutDream.styles";
 import { features } from "../../brojs";
+import { logAboutDreamError } from "../../features/aboutDream/aboutDreamLogger";
 import { DashboardDream } from "../../features/aboutDream/boardDream";
 import { CreatePlanDream } from "../../features/aboutDream/createPlanDream";
 import { EditPlanDream } from "../../features/aboutDream/editPlanDream";
@@ -12,7 +13,6 @@ import { PlanDream } from "../../features/aboutDream/planDream";
 import { Resources } from "../../features/aboutDream/Resources";
 import { useGetMeQuery } from "../../services/authApi";
 import { useGetDreamQuery, useGetDreamsQuery } from "../../services/dreamsApi";
-import { logAboutDreamError } from "../../features/aboutDream/aboutDreamLogger";
 
 const TAB_TO_PARAM = {
   План: "plan",
@@ -34,17 +34,19 @@ export const AboutDream: React.FC = () => {
   const [searchParams, setSearchParams] = useSearchParams();
 
   const { data: user, refetch: refetchUser, error: userError } = useGetMeQuery();
-  const { data: dreams = [], error: dreamsError } = useGetDreamsQuery(undefined, { skip: Boolean(id) });
+  const { data: dreams = [], error: dreamsError } = useGetDreamsQuery(undefined, {
+    skip: Boolean(id),
+  });
   const [resolvedId, setResolvedId] = useState(id);
   const dreamId = id || resolvedId;
   const { data: dream, isLoading, error } = useGetDreamQuery(dreamId || "", { skip: !dreamId });
-  
+
   const tabParam = searchParams.get("tab");
   const activeTab =
     tabs.find((tab) => TAB_TO_PARAM[tab] === tabParam) ?? (features.chat ? "Чат" : "План");
 
   const [resourcesOpenedForDreamId, setResourcesOpenedForDreamId] = useState<string | null>(
-    activeTab === "Ресурсы" && dreamId ? dreamId : null
+    activeTab === "Ресурсы" && dreamId ? dreamId : null,
   );
   const [progressPercentage, setProgressPercentage] = useState<number>(0);
   const [createPlanOpen, setCreatePlanOpen] = useState(false);
@@ -107,7 +109,7 @@ export const AboutDream: React.FC = () => {
         next.set("tab", TAB_TO_PARAM[tab]);
         return next;
       },
-      { replace: true }
+      { replace: true },
     );
 
     if (tab === "Ресурсы" && dreamId) {

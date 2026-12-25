@@ -3,8 +3,8 @@ import React, { FormEvent, useEffect, useRef, useState } from "react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 
+import { logAboutDreamError } from "./aboutDreamLogger";
 import * as S from "./planChat.styles";
-import { PlanSectionSubtitle, PlanSectionTitle } from "./planDream.styles";
 import { features } from "../../brojs";
 import {
   ChatMessage,
@@ -14,7 +14,6 @@ import {
   useImportChatHistoryMutation,
   useSendChatMessageMutation,
 } from "../../services/dreamsApi";
-import { logAboutDreamError } from "./aboutDreamLogger";
 
 interface PlanChatProps {
   dreamId: string;
@@ -131,11 +130,10 @@ export const PlanChat: React.FC<PlanChatProps> = ({
 
   useEffect(() => {
     if (hasInvalidHistory) {
-      logAboutDreamError(
-        "Chat",
-        "Получен некорректный ответ истории чата",
-        { dreamId, invalidMessageCount },
-      );
+      logAboutDreamError("Chat", "Получен некорректный ответ истории чата", {
+        dreamId,
+        invalidMessageCount,
+      });
     }
   }, [dreamId, hasInvalidHistory, invalidMessageCount]);
 
@@ -225,7 +223,8 @@ export const PlanChat: React.FC<PlanChatProps> = ({
         <S.ChatHeaderInfo>
           <strong>Dot — помощник по мечте</strong>
           <span>
-            Обсудите мечту «{dreamTitle}»{features.resources && ", найдите ресурсы"} и составьте план
+            Обсудите мечту «{dreamTitle}»{features.resources && ", найдите ресурсы"} и составьте
+            план
           </span>
         </S.ChatHeaderInfo>
         <S.MobileHide aria-hidden="true">● На связи</S.MobileHide>
@@ -308,7 +307,9 @@ export const PlanChat: React.FC<PlanChatProps> = ({
                         : "Сохранено в разделе «Привычки»"}
                     </span>
                   ) : !features.habits && message.habits?.length ? (
-                    <span>Для сохранения попросите ИИ составить план только из этапов и задач.</span>
+                    <span>
+                      Для сохранения попросите ИИ составить план только из этапов и задач.
+                    </span>
                   ) : message.proposalId &&
                     message.expiresAt &&
                     Date.parse(message.expiresAt) > Date.now() ? (

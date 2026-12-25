@@ -1,5 +1,6 @@
 import React, { useRef, useState } from "react";
 
+import { logAboutDreamError } from "./aboutDreamLogger";
 import * as S from "./planDream.styles";
 import CustomCalendar from "../../components/customCalendar/customCalendar";
 import {
@@ -8,7 +9,6 @@ import {
   PlanRowVersion,
   useSaveManualPlanMutation,
 } from "../../services/dreamsApi";
-import { logAboutDreamError } from "./aboutDreamLogger";
 
 interface PlanFormModalProps {
   title: string;
@@ -59,7 +59,11 @@ export const PlanFormModal: React.FC<PlanFormModalProps> = ({
       logAboutDreamError(
         "PlanForm",
         "Не удалось сохранить план",
-        { dreamId, stageCount: validStages.length, taskCount: validStages.reduce((count, stage) => count + stage.tasks.length, 0) },
+        {
+          dreamId,
+          stageCount: validStages.length,
+          taskCount: validStages.reduce((count, stage) => count + stage.tasks.length, 0),
+        },
         error,
       );
       setError(getApiErrorMessage(error, "Не удалось сохранить план. Попробуйте ещё раз."));

@@ -1,5 +1,6 @@
 import React, { useRef, useState, useCallback } from "react";
 
+import { logAboutDreamError } from "./aboutDreamLogger";
 import * as S from "./boardDream.styles";
 import {
   DreamBoardItem,
@@ -8,7 +9,6 @@ import {
   useGetDreamBoardQuery,
   useSaveDreamBoardMutation,
 } from "../../services/dreamsApi";
-import { logAboutDreamError } from "./aboutDreamLogger";
 
 type ShapeType = DreamBoardShape;
 type BoardItem = DreamBoardItem;
@@ -165,12 +165,7 @@ export const DashboardDream: React.FC<DashboardDreamProps> = ({ dreamId }) => {
 
   React.useEffect(() => {
     if (isBoardLoadError) {
-      logAboutDreamError(
-        "Board",
-        "Не удалось загрузить доску мечты",
-        { dreamId },
-        boardLoadError,
-      );
+      logAboutDreamError("Board", "Не удалось загрузить доску мечты", { dreamId }, boardLoadError);
     }
   }, [boardLoadError, dreamId, isBoardLoadError]);
 
@@ -195,7 +190,12 @@ export const DashboardDream: React.FC<DashboardDreamProps> = ({ dreamId }) => {
       savedItemsRef.current = snapshot;
       setBoardStatus("Доска сохранена");
     } catch (error) {
-      logAboutDreamError("Board", "Не удалось сохранить доску мечты", { dreamId, itemCount: snapshot.length }, error);
+      logAboutDreamError(
+        "Board",
+        "Не удалось сохранить доску мечты",
+        { dreamId, itemCount: snapshot.length },
+        error,
+      );
       setBoardStatus(getApiErrorMessage(error, "Не удалось сохранить доску"));
     }
   };
@@ -262,7 +262,12 @@ export const DashboardDream: React.FC<DashboardDreamProps> = ({ dreamId }) => {
       ]);
       setBoardStatus("");
     } catch (error) {
-      logAboutDreamError("Board", "Не удалось обработать изображение доски", { dreamId, fileName: file.name, fileType: file.type, fileSize: file.size }, error);
+      logAboutDreamError(
+        "Board",
+        "Не удалось обработать изображение доски",
+        { dreamId, fileName: file.name, fileType: file.type, fileSize: file.size },
+        error,
+      );
       setBoardStatus(error instanceof Error ? error.message : "Не удалось добавить фото");
     } finally {
       e.target.value = "";

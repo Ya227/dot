@@ -1,9 +1,9 @@
 import React, { useEffect, useRef, useState } from "react";
 
+import { logAboutDreamError } from "./aboutDreamLogger";
 import * as S from "./planDream.styles";
 import { AiBadge } from "../../components/aiBadge";
 import { getApiErrorMessage, PlanStage, useUpdateTaskMutation } from "../../services/dreamsApi";
-import { logAboutDreamError } from "./aboutDreamLogger";
 
 interface PlanDreamProps {
   dreamId: string;

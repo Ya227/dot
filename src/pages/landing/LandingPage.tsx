@@ -3,10 +3,9 @@ import React from "react";
 import { useNavigate } from "react-router-dom";
 
 import * as S from "./LandingPage.styles";
+import image from "../../../public/landing.jpg";
 import { features } from "../../brojs";
 import { featuresList } from "../../components/features/features";
-
-import image from "../../../public/landing.jpg";
 
 const featureIconClasses = ["icon-purple", "icon-green", "icon-orange"];
 
@@ -80,15 +79,15 @@ export const Landing = () => {
               </S.HeroActions>
             </S.HeroCopy>
             <img
-                src={image}
-                alt="Интерфейс приложения Dot"
-                style={{
-                    width: "100%",
-                    height: "600px",
-                    objectFit: "contain",
-                    borderRadius: "20px",
-                }}
-                />
+              src={image}
+              alt="Интерфейс приложения Dot"
+              style={{
+                width: "100%",
+                height: "600px",
+                objectFit: "contain",
+                borderRadius: "20px",
+              }}
+            />
           </S.HeroGrid>
         </S.Container>
       </S.HeroSection>
