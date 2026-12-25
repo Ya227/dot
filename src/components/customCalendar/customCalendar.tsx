@@ -151,9 +151,10 @@ export const CustomCalendar: React.FC<CustomCalendarProps> = ({
   };
 
   return (
-    <S.CalendarRoot ref={rootRef} id={id}>
+    <S.CalendarRoot ref={rootRef}>
       {name && <input type="hidden" name={name} value={value} />}
       <S.CalendarButton
+        id={id}
         type="button"
         $theme={theme}
         $hasError={hasError}
