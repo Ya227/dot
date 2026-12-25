@@ -84,7 +84,7 @@ describe("Отображение истории чата", () => {
         screen.getByText(/История чата пришла в неполном формате/),
       ).toBeTruthy();
       expect(errorLog).toHaveBeenCalledWith(
-        "[PlanChat] Получен некорректный ответ истории чата",
+        "[AboutDream:Chat] Получен некорректный ответ истории чата",
         { dreamId: "dream", invalidMessageCount: 2 },
       );
     } finally {
