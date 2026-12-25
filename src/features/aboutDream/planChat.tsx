@@ -4,6 +4,7 @@ import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 
 import * as S from "./planChat.styles";
+import { PlanSectionSubtitle, PlanSectionTitle } from "./planDream.styles";
 import {
   ChatMessage,
   getApiErrorMessage,
@@ -12,6 +13,7 @@ import {
   useImportChatHistoryMutation,
   useSendChatMessageMutation,
 } from "../../services/dreamsApi";
+import { logAboutDreamError } from "./aboutDreamLogger";
 
 interface PlanChatProps {
   dreamId: string;
@@ -23,6 +25,35 @@ interface PlanChatProps {
 
 const getWelcomeMessage = (dreamTitle: string) =>
   `Привет! Помогу с мечтой «${dreamTitle}». Можете попросить составить план, задать вопрос или найти необходимые материалы и товары.`;
+
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === "object" && value !== null && !Array.isArray(value);
+
+const isNullableString = (value: unknown) => value === null || typeof value === "string";
+
+const isPlanStage = (value: unknown): boolean =>
+  isRecord(value) &&
+  typeof value.title === "string" &&
+  Array.isArray(value.tasks) &&
+  value.tasks.every(
+    (task) =>
+      isRecord(task) &&
+      typeof task.title === "string" &&
+      isNullableString(task.description) &&
+      isNullableString(task.deadline),
+  );
+
+const isChatMessage = (value: unknown): value is ChatMessage =>
+  isRecord(value) &&
+  typeof value.id === "string" &&
+  (value.role === "assistant" || value.role === "user") &&
+  typeof value.text === "string" &&
+  (value.plan === undefined || (Array.isArray(value.plan) && value.plan.every(isPlanStage))) &&
+  (value.habits === undefined ||
+    (Array.isArray(value.habits) && value.habits.every((habit) => typeof habit === "string"))) &&
+  (value.proposalId === undefined || typeof value.proposalId === "string") &&
+  (value.expiresAt === undefined || typeof value.expiresAt === "string") &&
+  (value.confirmed === undefined || typeof value.confirmed === "boolean");
 
 const renderMessage = (text: string) =>
   text.split(/(https:\/\/[^\s<>"]+)/g).map((part, index) =>
@@ -56,11 +87,16 @@ export const PlanChat: React.FC<PlanChatProps> = ({
   const {
     currentData: history,
     isError,
+    error,
     refetch,
   } = useGetDreamChatQuery(dreamId, {
     skip: !visible,
     refetchOnMountOrArgChange: true,
   });
+  const historyIsArray = Array.isArray(history);
+  const validHistory = historyIsArray ? history.filter(isChatMessage) : [];
+  const invalidMessageCount = historyIsArray ? history.length - validHistory.length : 0;
+  const hasInvalidHistory = history !== undefined && (!historyIsArray || invalidMessageCount > 0);
   const [sendMessage, { isLoading: isGenerating }] = useSendChatMessageMutation();
   const [confirmPlan, { isLoading: isConfirming }] = useConfirmChatPlanMutation();
   const [importHistory] = useImportChatHistoryMutation();
@@ -72,15 +108,36 @@ export const PlanChat: React.FC<PlanChatProps> = ({
   const [requestError, setRequestError] = useState<string | null>(null);
   const messageEndRef = useRef<HTMLDivElement>(null);
   const historyLoaded =
-    history !== undefined && migrationState !== "waiting" && migrationState !== "running";
+    historyIsArray && migrationState !== "waiting" && migrationState !== "running";
   const messages: ChatMessage[] = [
     { id: "welcome", role: "assistant", text: getWelcomeMessage(dreamTitle) },
-    ...(history ?? []),
+    ...validHistory,
     ...(pendingMessage ? [{ id: "pending", role: "user" as const, text: pendingMessage }] : []),
   ];
 
   useEffect(() => {
-    if (!visible || history === undefined || migrationState !== "waiting") return;
+    if (isError) {
+      logAboutDreamError(
+        "Chat",
+        "Не удалось загрузить историю чата",
+        { dreamId, dreamTitle },
+        error,
+      );
+    }
+  }, [dreamId, dreamTitle, error, isError]);
+
+  useEffect(() => {
+    if (hasInvalidHistory) {
+      logAboutDreamError(
+        "Chat",
+        "Получен некорректный ответ истории чата",
+        { dreamId, invalidMessageCount },
+      );
+    }
+  }, [dreamId, hasInvalidHistory, invalidMessageCount]);
+
+  useEffect(() => {
+    if (!visible || !historyIsArray || migrationState !== "waiting") return;
     if (history.length > 0) {
       setMigrationState("done");
       return;
@@ -101,12 +158,18 @@ export const PlanChat: React.FC<PlanChatProps> = ({
           await importHistory({ dreamId, messages: previousMessages }).unwrap();
         window.localStorage.removeItem(storageKey);
         setMigrationState("done");
-      } catch {
+      } catch (error) {
+        logAboutDreamError(
+          "Chat",
+          "Не удалось перенести прежнюю переписку",
+          { dreamId, storageKey },
+          error,
+        );
         setMigrationState("error");
       }
     };
     void migrate();
-  }, [dreamId, history, importHistory, migrationState, visible]);
+  }, [dreamId, history, historyIsArray, importHistory, migrationState, visible]);
 
   useEffect(() => {
     messageEndRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
@@ -122,6 +185,12 @@ export const PlanChat: React.FC<PlanChatProps> = ({
     try {
       await sendMessage({ dreamId, instruction }).unwrap();
     } catch (error) {
+      logAboutDreamError(
+        "Chat",
+        "Не удалось отправить сообщение",
+        { dreamId, instructionLength: instruction.length },
+        error,
+      );
       setRequestError(
         getApiErrorMessage(error, "Не удалось отправить сообщение. Попробуйте ещё раз."),
       );
@@ -136,6 +205,12 @@ export const PlanChat: React.FC<PlanChatProps> = ({
     try {
       await confirmPlan({ dreamId, proposalId, messageId }).unwrap();
     } catch (error) {
+      logAboutDreamError(
+        "Chat",
+        "Не удалось подтвердить план",
+        { dreamId, proposalId, messageId },
+        error,
+      );
       setRequestError(getApiErrorMessage(error, "Не удалось сохранить план. Попробуйте ещё раз."));
     }
   };
@@ -184,7 +259,7 @@ export const PlanChat: React.FC<PlanChatProps> = ({
                 )}
               </S.MessageBubble>
             </S.MessageRow>
-            {message.plan && (
+            {Array.isArray(message.plan) && (
               <S.PlanPreview>
                 <S.PlanPreviewHeader>
                   <strong>
@@ -196,7 +271,7 @@ export const PlanChat: React.FC<PlanChatProps> = ({
                     <h3>
                       {stageIndex + 1}. {stage.title}
                     </h3>
-                    {stage.tasks.map((task, taskIndex) => {
+                    {(Array.isArray(stage.tasks) ? stage.tasks : []).map((task, taskIndex) => {
                       const deadline = formatDeadline(task.deadline);
                       return (
                         <S.PlanTask key={`${message.id}-${stageIndex}-${taskIndex}`}>
@@ -210,7 +285,7 @@ export const PlanChat: React.FC<PlanChatProps> = ({
                     })}
                   </S.PlanStage>
                 ))}
-                {message.habits?.length ? (
+                {Array.isArray(message.habits) && message.habits.length ? (
                   <S.PlanStage>
                     {message.plan.length > 0 && <h3>Ежедневные привычки</h3>}
                     {message.habits.map((habit) => (
@@ -314,7 +389,15 @@ export const PlanChat: React.FC<PlanChatProps> = ({
           </button>
         </S.ChatHint>
       )}
-      {requestError && history?.[history.length - 1]?.text !== requestError && (
+      {hasInvalidHistory && (
+        <S.ChatHint role="alert">
+          История чата пришла в неполном формате. Некорректные сообщения скрыты.{" "}
+          <button type="button" onClick={() => void refetch()}>
+            Загрузить ещё раз
+          </button>
+        </S.ChatHint>
+      )}
+      {requestError && validHistory[validHistory.length - 1]?.text !== requestError && (
         <S.ChatHint role="alert">{requestError}</S.ChatHint>
       )}
       {migrationState === "error" && (

@@ -11,6 +11,7 @@ import { PlanDream } from "../../features/aboutDream/planDream";
 import { Resources } from "../../features/aboutDream/Resources";
 import { useGetMeQuery } from "../../services/authApi";
 import { useGetDreamQuery, useGetDreamsQuery } from "../../services/dreamsApi";
+import { logAboutDreamError } from "../../features/aboutDream/aboutDreamLogger";
 
 type TabType = "План" | "Доска" | "Ресурсы" | "Чат";
 
@@ -33,8 +34,8 @@ export const AboutDream: React.FC = () => {
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
 
-  const { data: user, refetch: refetchUser } = useGetMeQuery();
-  const { data: dreams = [] } = useGetDreamsQuery(undefined, { skip: Boolean(id) });
+  const { data: user, refetch: refetchUser, error: userError } = useGetMeQuery();
+  const { data: dreams = [], error: dreamsError } = useGetDreamsQuery(undefined, { skip: Boolean(id) });
   const [resolvedId, setResolvedId] = useState(id);
   const dreamId = id || resolvedId;
   const { data: dream, isLoading, error } = useGetDreamQuery(dreamId || "", { skip: !dreamId });
@@ -70,6 +71,34 @@ export const AboutDream: React.FC = () => {
   useEffect(() => {
     if (dream) setProgressPercentage(dream.progress);
   }, [dream]);
+
+  useEffect(() => {
+    if (dreamsError) {
+      logAboutDreamError(
+        "Page",
+        "Не удалось загрузить список мечт",
+        { dreamId: id || resolvedId || null, hasRouteId: Boolean(id) },
+        dreamsError,
+      );
+    }
+  }, [dreamsError, id, resolvedId]);
+
+  useEffect(() => {
+    if (userError) {
+      logAboutDreamError("Page", "Не удалось загрузить данные пользователя", {}, userError);
+    }
+  }, [userError]);
+
+  useEffect(() => {
+    if (error) {
+      logAboutDreamError(
+        "Page",
+        "Не удалось загрузить мечту",
+        { dreamId: dreamId || null, routeId: id || null },
+        error,
+      );
+    }
+  }, [dreamId, error, id]);
 
   const handleTabChange = (tab: TabType) => {
     setSearchParams(

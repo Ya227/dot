@@ -47,16 +47,17 @@ export const PageHeader = styled.header`
 `;
 
 export const Eyebrow = styled.div`
+  text-transform: uppercase;
+  color: var(--purple);
   margin-bottom: 6px;
-  color: ${palette.accent};
-  font-size: 14px;
-  font-weight: 800;
+  font-size: 0.75rem;
+  font-weight: 700;
   letter-spacing: 0.16em;
 `;
 
 export const PageTitle = styled.h1`
   margin: 0;
-  color: ${palette.ink};
+  color: var(--violet);
   font-size: clamp(26px, 2.6vw, 34px);
   line-height: 1.12;
   letter-spacing: -0.045em;

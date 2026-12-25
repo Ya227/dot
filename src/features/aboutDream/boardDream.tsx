@@ -8,6 +8,7 @@ import {
   useGetDreamBoardQuery,
   useSaveDreamBoardMutation,
 } from "../../services/dreamsApi";
+import { logAboutDreamError } from "./aboutDreamLogger";
 
 type ShapeType = DreamBoardShape;
 type BoardItem = DreamBoardItem;
@@ -148,6 +149,7 @@ export const DashboardDream: React.FC<DashboardDreamProps> = ({ dreamId }) => {
     isSuccess: isBoardLoaded,
     isFetching: isBoardLoading,
     isError: isBoardLoadError,
+    error: boardLoadError,
     refetch: reloadBoard,
   } = useGetDreamBoardQuery(dreamId);
   const [saveDreamBoard, { isLoading: isSaving }] = useSaveDreamBoardMutation();
@@ -160,6 +162,17 @@ export const DashboardDream: React.FC<DashboardDreamProps> = ({ dreamId }) => {
   const [zoom, setZoom] = useState(100);
   const [items, setItems] = useState<BoardItem[]>(initialItems);
   const isDirty = JSON.stringify(items) !== JSON.stringify(savedItemsRef.current);
+
+  React.useEffect(() => {
+    if (isBoardLoadError) {
+      logAboutDreamError(
+        "Board",
+        "Не удалось загрузить доску мечты",
+        { dreamId },
+        boardLoadError,
+      );
+    }
+  }, [boardLoadError, dreamId, isBoardLoadError]);
 
   React.useEffect(() => {
     if (!boardReady || !savedBoard) return;
@@ -182,6 +195,7 @@ export const DashboardDream: React.FC<DashboardDreamProps> = ({ dreamId }) => {
       savedItemsRef.current = snapshot;
       setBoardStatus("Доска сохранена");
     } catch (error) {
+      logAboutDreamError("Board", "Не удалось сохранить доску мечты", { dreamId, itemCount: snapshot.length }, error);
       setBoardStatus(getApiErrorMessage(error, "Не удалось сохранить доску"));
     }
   };
@@ -248,6 +262,7 @@ export const DashboardDream: React.FC<DashboardDreamProps> = ({ dreamId }) => {
       ]);
       setBoardStatus("");
     } catch (error) {
+      logAboutDreamError("Board", "Не удалось обработать изображение доски", { dreamId, fileName: file.name, fileType: file.type, fileSize: file.size }, error);
       setBoardStatus(error instanceof Error ? error.message : "Не удалось добавить фото");
     } finally {
       e.target.value = "";

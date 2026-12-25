@@ -3,6 +3,7 @@ import React, { useEffect, useRef, useState } from "react";
 import * as S from "./planDream.styles";
 import { AiBadge } from "../../components/aiBadge";
 import { getApiErrorMessage, PlanStage, useUpdateTaskMutation } from "../../services/dreamsApi";
+import { logAboutDreamError } from "./aboutDreamLogger";
 
 interface PlanDreamProps {
   dreamId: string;
@@ -64,6 +65,12 @@ export const PlanDream: React.FC<PlanDreamProps> = ({
     try {
       await updateTask({ id: taskId, dreamId, is_completed: isCompleted }).unwrap();
     } catch (error) {
+      logAboutDreamError(
+        "Plan",
+        "Не удалось обновить статус задачи",
+        { dreamId, taskId, requestedCompleted: isCompleted },
+        error,
+      );
       setStages((current) =>
         current.map((item) =>
           item.id === stage.id

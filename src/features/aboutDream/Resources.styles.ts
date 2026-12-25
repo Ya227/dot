@@ -1,23 +1,13 @@
 import styled from "@emotion/styled";
 
-export const ResourcesContainer = styled.section<{ $visible: boolean }>`
+import { PlanSection, PlanSectionHeader } from "./planDream.styles";
+
+export const ResourcesContainer = styled(PlanSection)<{ $visible: boolean }>`
   display: ${(props) => (props.$visible ? "block" : "none")};
-  width: 100%;
   color: var(--ink);
 `;
 
-export const ResourcesHeader = styled.header`
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 1rem;
-  margin-bottom: 1.5rem;
-`;
-
-export const ResourcesTitle = styled.h2`
-  margin-bottom: 0.5rem;
-  font-size: clamp(1.35rem, 3vw, 1.75rem);
-`;
+export const ResourcesHeader = PlanSectionHeader;
 
 export const ResourcesMessage = styled.p`
   padding: 2rem;

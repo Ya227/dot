@@ -24,6 +24,7 @@ export const PlanSectionSubtitle = styled.span`
   font-weight: 700;
   text-transform: uppercase;
   color: var(--purple);
+  letter-spacing: 0.16em;
 `;
 
 export const PlanSectionTitle = styled.h2`
