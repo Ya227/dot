@@ -1,6 +1,6 @@
 import React from "react";
 
-import { BrowserRouter, Navigate, Route, Routes, Outlet } from "react-router-dom";
+import { BrowserRouter, Link, Navigate, Route, Routes, Outlet } from "react-router-dom";
 
 import { appPath, features } from "./brojs";
 import Navbar from "./features/navbar";
@@ -10,6 +10,7 @@ import FormDreams from "./pages/dreamform";
 import Habits from "./pages/habits";
 import Landing from "./pages/landing/LandingPage";
 import LoginPage from "./pages/login/LoginPage";
+import { NotFound } from "./pages/NotFound.styles";
 import ProfilePage from "./pages/profile/ProfilePage";
 import RegisterPage from "./pages/registration/RegisterPage";
 
@@ -45,6 +46,17 @@ export const App = () => {
         <Route element={<BlankLayout />}>
           <Route path="/login" element={<LoginPage />} />
           <Route path="/registration" element={<RegisterPage />} />
+          <Route
+            path="*"
+            element={
+              <NotFound>
+                <h1>404 — Страница не найдена</h1>
+                <Link to="/" replace>
+                  На главную
+                </Link>
+              </NotFound>
+            }
+          />
         </Route>
       </Routes>
     </BrowserRouter>

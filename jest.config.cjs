@@ -44,6 +44,7 @@ module.exports = {
       testEnvironment: "jsdom",
       testMatch: [
         "<rootDir>/tests/unit/api-base-url.test.js",
+        "<rootDir>/tests/unit/app-routes.test.tsx",
         "<rootDir>/tests/unit/brojs.test.tsx",
         "<rootDir>/tests/unit/base-query-reauth.test.js",
         "<rootDir>/tests/unit/create-dream-form.test.tsx",
