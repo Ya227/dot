@@ -16,8 +16,7 @@ export const FormContainer = styled.div`
   color: #ffffff;
   box-sizing: border-box;
 
-  /* 2. Применяем анимацию при монтировании компонента */
-  animation: ${fadeIn} 0.35s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  animation: ${fadeIn} 0.35s cubic-bezier(0.16, 1, 0.3, 1);
 
   * {
     box-sizing: border-box;
